@@ -8,11 +8,17 @@ import { DiveSchedules } from './dive.schedules';
 import { UnitConversion } from './UnitConversion';
 import { ReloadDispatcher } from './reloadDispatcher';
 import { ViewSwitchService } from './viewSwitchService';
+import { PlanUrlSerialization } from './PlanUrlSerialization';
+import { SettingsNormalizationService } from './settings-normalization.service';
+import { ApplicationSettingsService } from './ApplicationSettings';
+import { Preferences } from './preferences';
+import { ViewStates } from './viewStates';
+import { LanguageService } from './language.service';
 
-class MockClipboard {
+class MockClipboard implements Pick<ClipboardService, 'copy'> {
     contents = '';
 
-    public copy(text: string) {
+    public copy(text: string): void {
         this.contents = text;
     }
 }
@@ -20,32 +26,45 @@ class MockClipboard {
 describe('ExportService', () => {
     let sut: ExportService;
     let mockClipboard: MockClipboard;
+    let schedules: DiveSchedules;
     let viewSwitch: ViewSwitchService;
+    let serialization: PlanUrlSerialization;
 
     function loadSimpleDive(): void {
-
+        const urlDive = '?t=1-15-0-200-0.209-0&de=0-30-102-1,30-30-618-1&di=20,30&o=0,9,3,3,3,18,2,0.85,0.4,3,1.6,30,1.4,10,1,1,0,2,1,0,20,5&ao=1,0';
+        serialization.fromUrl(urlDive);
     }
 
     function loadComplexDive(): void {
-
+        const urlDive = '?t=1-15-0-200-0.2-0.03,2-11.1-0-200-0.24-0,3-11.2-0-200-0.21-0.01&de=0-55-300-1,55-45-1800-3,45-40-600-2&di=20,30&o=5,9,3,3,3,18,2,0.75,0.3,3,1.6,30,1.4,10,1,1,0,2,2,0,20,5&si=3600&ao=1,0';
+        serialization.fromUrl(urlDive);
     }
 
     beforeEach(() => {
         TestBed.configureTestingModule({
             providers: [
                 ExportService,
-                { provide: ClipboardService, useExisting: MockClipboard },
                 DiveSchedules,
                 UnitConversion,
                 ReloadDispatcher,
                 ViewSwitchService,
-                provideTestTranslate()
+                PlanUrlSerialization,
+                SettingsNormalizationService,
+                ApplicationSettingsService,
+                Preferences,
+                ViewStates,
+                LanguageService,
+                provideTestTranslate(),
+                { provide: ClipboardService, useClass: MockClipboard }
             ]
         });
 
         sut = TestBed.inject(ExportService);
-        mockClipboard = TestBed.inject(MockClipboard);
+        mockClipboard = TestBed.inject(ClipboardService) as unknown as MockClipboard;
+        schedules = TestBed.inject(DiveSchedules);
         viewSwitch = TestBed.inject(ViewSwitchService);
+        serialization = TestBed.inject(PlanUrlSerialization);
+
         loadComplexDive();
     });
 
