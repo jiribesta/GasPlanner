@@ -1,51 +1,69 @@
 import { Component } from '@angular/core';
-import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import {
     faExclamationCircle, faExclamationTriangle, faInfoCircle
 } from '@fortawesome/free-solid-svg-icons';
+import _ from 'lodash';
+import { GasMixtures, OtuCalculator } from 'scuba-physics';
 import { UnitConversion } from '../../shared/UnitConversion';
 import { DiveSchedules } from '../../shared/dive.schedules';
 import { DiveResults } from '../../shared/diveresults';
-import { IssueTextService, IssueSeverity } from '../../shared/issue-text.service';
-import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
+import { BoundEvent } from '../../shared/models';
+
+import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { DurationPipe } from '../../pipes/duration.pipe';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-dive-issues',
     templateUrl: './dive-issues.component.html',
     styleUrls: ['./dive-issues.component.scss'],
-    imports: [FaIconComponent, LocaleNumberPipe, DurationPipe]
+    imports: [FaIconComponent, LocaleNumberPipe, DurationPipe, TranslatePipe]
 })
 export class DiveIssuesComponent {
-    protected exclamation = faExclamationCircle;
-    protected warning = faExclamationTriangle;
-    protected info = faInfoCircle;
+    public exclamation = faExclamationCircle;
+    public warning = faExclamationTriangle;
+    public info = faInfoCircle;
+    public otuLimit = OtuCalculator.dailyLimit;
 
     constructor(
-        protected units: UnitConversion,
-        private schedules: DiveSchedules,
-        private issuesService: IssueTextService
-    ) {}
+        public units: UnitConversion,
+        private schedules: DiveSchedules) {
+    }
 
-    protected get dive(): DiveResults {
+    /** Needs to be sorted by order we want to show them */
+    public get events(): BoundEvent[] {
+        return _(this.dive.events)
+            .sortBy(e => this.severityDescending(e), e => e.timeStamp)
+            .value();
+    }
+
+    /** Allowed rebreather loop ppO2 range in bars */
+    public get minPpO2(): number {
+        return GasMixtures.minPpO2;
+    }
+
+    public get maxPpO2(): number {
+        return this.schedules.selectedOptions.maxPpO2;
+    }
+
+    public get maxDecoPpO2(): number {
+        return this.schedules.selectedOptions.maxDecoPpO2;
+    }
+
+    public get minimumDuration(): number {
+        return this.schedules.selectedDepths.planDuration + 1;
+    }
+
+    public get noDeco(): number {
+        return this.dive.noDecoTime;
+    }
+
+    public get dive(): DiveResults {
         return this.schedules.selectedResult;
     }
 
-    protected get issues() {
-        return this.issuesService.getIssues(this.dive, {
-            lengthUnit: this.units.length,
-            maxPpO2: this.schedules.selectedOptions.maxPpO2,
-            maxDecoPpO2: this.schedules.selectedOptions.maxDecoPpO2,
-            minimumDuration: this.schedules.selectedDepths.planDuration + 1,
-            noDeco: this.dive.noDecoTime
-        });
-    }
-
-    protected iconFor(severity: IssueSeverity) {
-        switch (severity) {
-            case 'danger': return this.exclamation;
-            case 'warning': return this.warning;
-            case 'info': return this.info;
-        }
+    private severityDescending(event: BoundEvent): number {
+        return 100 - event.severity;
     }
 }
