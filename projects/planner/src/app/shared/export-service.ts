@@ -8,16 +8,16 @@ import { StandardGradientsService } from './standard-gradients.service';
 import { UnitConversion } from './UnitConversion';
 import { DateFormats } from './formaters';
 import { LanguageService } from './language.service';
+import { LocaleNumberPipe } from '../pipes/locale-number.pipe';
 import { DurationPipe } from '../pipes/duration.pipe';
 import { DiveResults } from './diveresults';
 import { BoundEvent, EventSeverity } from './models';
+import { TextConstants } from './TextConstants';
 
 @Injectable({
     providedIn: 'root',
 })
 export class ExportService {
-    private dive: DiveSchedule = this.schedules.selected;
-
     constructor(
         private clipboard: ClipboardService,
         private schedules: DiveSchedules,
@@ -25,8 +25,13 @@ export class ExportService {
         private translate: TranslateService,
         private language: LanguageService,
         private durationPipe: DurationPipe,
+        private numPipe: LocaleNumberPipe,
         private units: UnitConversion
     ) {}
+
+    private get dive(): DiveSchedule {
+        return this.schedules.selected;
+    }
 
     private get salinity(): string {
         switch (this.schedules.selectedOptions.salinity) {
@@ -43,6 +48,15 @@ export class ExportService {
         return this.dive.surfaceInterval === Infinity
             ? this.translate.instant('surfaceInterval.firstDive')
             : DateFormats.formatShortTime(this.dive.surfaceInterval) + ' min';
+    }
+
+    private get cnsText(): string {
+        if (this.dive.diveResult.cns >= 1000) {
+            return this.translate.instant(TextConstants.cnsOverOneThousand);
+        }
+
+        // LocaleNumberPipe never returns null for a number
+        return this.numPipe.transform(this.dive.diveResult.cns, '1.0-0') + '%';
     }
 
     private get title(): string {
@@ -70,7 +84,18 @@ export class ExportService {
     }
 
     private get summary(): string {
-        return ''
+        const result = this.dive.diveResult;
+        const totalDuration = this.durationPipe.transform(result.totalDuration, result.totalDuration);
+        const noDecoTime = this.numPipe.transform(result.noDecoTime, '1.0-0');
+        const otu = this.numPipe.transform(result.otu, '1.0-0');
+
+        return this.translate.instant('export.summary') + [
+            `${this.translate.instant('diveInfo.totalDiveTime')}: ${totalDuration} min`,
+            `${this.translate.instant('diveInfo.timeToSurface')}: ${result.timeToSurface} min`,
+            `${this.translate.instant('diveInfo.noDecoTime')}: ${noDecoTime} min`,
+            `${this.translate.instant('diveInfo.cnsToxicity')}: ${this.cnsText}`,
+            `${this.translate.instant('diveInfo.otuToxicity')}: ${otu}`,
+        ].join('\n') + '\n';
     }
 
     private get issues(): string {
@@ -97,8 +122,6 @@ export class ExportService {
     }
 
     public exportText(): void {
-        this.dive = this.schedules.selected;
-
         const text = [
             `${this.title}`,
             `${this.options}`,
@@ -114,7 +137,6 @@ export class ExportService {
     }
 
     public exportPdf(): void {
-        this.dive = this.schedules.selected;
     }
 }
 
