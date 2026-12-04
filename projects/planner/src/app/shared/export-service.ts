@@ -86,12 +86,13 @@ export class ExportService {
     private get summary(): string {
         const result = this.dive.diveResult;
         const totalDuration = this.durationPipe.transform(result.totalDuration, result.totalDuration);
+        const timeToSurface = this.numPipe.transform(result.timeToSurface, '1.0-0');
         const noDecoTime = this.numPipe.transform(result.noDecoTime, '1.0-0');
         const otu = this.numPipe.transform(result.otu, '1.0-0');
 
-        return this.translate.instant('export.summary') + [
+        return this.translate.instant('export.summary') + '\n' + [
             `${this.translate.instant('diveInfo.totalDiveTime')}: ${totalDuration} min`,
-            `${this.translate.instant('diveInfo.timeToSurface')}: ${result.timeToSurface} min`,
+            `${this.translate.instant('diveInfo.timeToSurface')}: ${timeToSurface} min`,
             `${this.translate.instant('diveInfo.noDecoTime')}: ${noDecoTime} min`,
             `${this.translate.instant('diveInfo.cnsToxicity')}: ${this.cnsText}`,
             `${this.translate.instant('diveInfo.otuToxicity')}: ${otu}`,
@@ -336,7 +337,11 @@ class TextExportIssuesBuilder {
             }
 
             metadata +=
-                `${this.languageService.formatNumber(issue.depth, '1.0-0')} ${issue.lengthUnit} `;
+                `${this.languageService.formatNumber(issue.depth, '1.0-0')} ${issue.lengthUnit}`;
+        }
+
+        if (issue.timeStamp !== undefined || issue.depth !== undefined) {
+            metadata += ': '
         }
 
         return metadata + issue.text;
