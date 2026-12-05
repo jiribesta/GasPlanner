@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { ClipboardService } from 'ngx-clipboard';
-import { Salinity, OtuCalculator, GasMixtures } from 'scuba-physics';
+import _ from 'lodash';
 import pkg from '../../../../../package.json';
+import { Salinity, OtuCalculator, GasMixtures } from 'scuba-physics';
 import { DiveSchedule, DiveSchedules } from './dive.schedules';
 import { StandardGradientsService } from './standard-gradients.service';
 import { UnitConversion } from './UnitConversion';
@@ -14,6 +15,7 @@ import { DiveResults } from './diveresults';
 import { BoundEvent, EventSeverity } from './models';
 import { TextConstants } from './TextConstants';
 import { StopsFilter } from './stopsFilter.service';
+import { ViewSwitchService } from './viewSwitchService';
 
 @Injectable({
     providedIn: 'root',
@@ -25,6 +27,7 @@ export class ExportService {
         private gradients: StandardGradientsService,
         private translate: TranslateService,
         private language: LanguageService,
+        private viewSwitch: ViewSwitchService,
         private durationPipe: DurationPipe,
         private numPipe: LocaleNumberPipe,
         private units: UnitConversion,
@@ -60,6 +63,42 @@ export class ExportService {
         return this.numPipe.transform(this.dive.diveResult.cns, '1.0-0') + '%';
     }
 
+    private get tanksMetric(): [string[], string[][]] {
+        return [[
+            this.translate.instant('waypointsTable.gas'),
+            `${this.translate.instant('tanksComplex.size')} [${this.units.volume}]`,
+            `${this.translate.instant('tanksComplex.pressure')} [${this.units.pressure}]`,
+            `${this.translate.instant('diveInfo.consumedTab')} [${this.units.pressure}]`,
+            `${this.translate.instant('export.rockBottom')} [${this.units.pressure}]`
+        ],
+        this.schedules.selectedTanks.tanks.map(tank => [
+                tank.name,
+                this.numPipe.transform(tank.size, '1.0-0'),
+                this.numPipe.transform(tank.startPressure, '1.0-0'),
+                this.numPipe.transform(tank.consumed, '1.0-0'),
+                this.numPipe.transform(tank.reserve, '1.0-0')
+            ]
+        )];
+    }
+
+    private get tanksImperial(): [string[], string[][]] {
+        return [[
+            this.translate.instant('waypointsTable.gas'),
+            `${this.translate.instant('tanksComplex.size')} [${this.units.volume}]`,
+            `${this.translate.instant('tanksComplex.pressure')} [${this.units.pressure}]`,
+            `${this.translate.instant('diveInfo.consumedTab')} [${this.units.volume}]`,
+            `${this.translate.instant('export.rockBottom')} [${this.units.volume}]`
+        ],
+        this.schedules.selectedTanks.tanks.map((tank, i) => [
+                tank.name,
+                this.numPipe.transform(tank.size, '1.0-0'),
+                this.numPipe.transform(tank.startPressure, '1.0-0'),
+                this.numPipe.transform(this.dive.diveResult.consumedGases[i].consumed, '1.0-0'),
+                this.numPipe.transform(this.dive.diveResult.consumedGases[i].reserve, '1.0-0')
+            ]
+        )];
+    }
+
     private get title(): string {
         return this.dive.title + '\n';
     }
@@ -77,20 +116,9 @@ export class ExportService {
     }
 
     private get tanks(): string {
-        const titles = [
-            this.translate.instant('waypointsTable.gas'),
-            `${this.translate.instant('tanksComplex.size')} [${this.units.volume}]`,
-            `${this.translate.instant('tanksComplex.pressure')} [${this.units.pressure}]`,
-            `${this.translate.instant('diveInfo.consumedTab')} [${this.units.volume}]`,
-            `${this.translate.instant('export.rockBottom')} [${this.units.volume}]`
-        ];
-        const contents = this.schedules.selectedTanks.tanks.map(tank => [
-            tank.name,
-            this.numPipe.transform(tank.size, '1.0-0'),
-            this.numPipe.transform(tank.startPressure, '1.0-0'),
-            this.numPipe.transform(tank.consumed, '1.0-0'),
-            this.numPipe.transform(tank.reserve, '1.0-0')
-        ]);
+        const [titles, contents] = this.viewSwitch.consumptionInLiters
+            ? this.tanksImperial
+            : this.tanksMetric;
         const alignments = [
             Alignment.left,
             Alignment.right,
@@ -100,7 +128,7 @@ export class ExportService {
         ];
 
         const table = new TextExportTableBuilder(titles, contents, alignments).build();
-        return this.translate.instant('export.tanks') + '\n' + table;
+        return this.toUppercase(this.translate.instant('export.tanks')) + '\n' + table;
     }
 
     private get plan(): string {
@@ -124,7 +152,7 @@ export class ExportService {
         ];
 
         const table = new TextExportTableBuilder(titles, contents, alignments).build();
-        return this.translate.instant('export.plan') + '\n' + table;
+        return this.toUppercase(this.translate.instant('export.plan')) + '\n' + table;
     }
 
     private get summary(): string {
@@ -134,7 +162,7 @@ export class ExportService {
         const noDecoTime = this.numPipe.transform(result.noDecoTime, '1.0-0');
         const otu = this.numPipe.transform(result.otu, '1.0-0');
 
-        return this.translate.instant('export.summary') + '\n' + [
+        return this.toUppercase(this.translate.instant('export.summary')) + '\n' + [
             `${this.translate.instant('diveInfo.totalDiveTime')}: ${totalDuration} min`,
             `${this.translate.instant('diveInfo.timeToSurface')}: ${timeToSurface} min`,
             `${this.translate.instant('diveInfo.noDecoTime')}: ${noDecoTime} min`,
@@ -144,7 +172,7 @@ export class ExportService {
     }
 
     private get issues(): string {
-        return new TextExportIssuesBuilder(
+        const issues = new TextExportIssuesBuilder(
             this.dive.diveResult,
             {
                 lengthUnit: this.units.length,
@@ -157,6 +185,10 @@ export class ExportService {
             this.language,
             this.durationPipe
         ).build();
+
+        return issues
+            ? this.toUppercase(this.translate.instant('export.issues')) + '\n' + issues
+            : '';
     }
 
     private get footer(): string {
@@ -182,6 +214,10 @@ export class ExportService {
     }
 
     public exportPdf(): void {
+    }
+
+    private toUppercase(str: string): string {
+        return str.toLocaleUpperCase(this.language.localeId);
     }
 }
 
@@ -223,9 +259,10 @@ class TextExportIssuesBuilder {
             return '';
         }
 
-        return `${this.translate('export.issues')}\n` +
-            this.issues.map(issue => '- ' + this.issueToText(issue))
-            .join('\n') + '\n';
+        return this.issues.map(issue =>
+            `- ${this.issueToText(issue)}`
+        )
+        .join('\n') + '\n';
     }
 
     private fillIssues(): void {
@@ -397,17 +434,85 @@ enum Alignment {
     right
 }
 
-class TextExportTableBuilder {
-    private readonly row_margin = 2;
+const ROW_MARGIN = 2;
 
-    /** Make sure titles, alignments and all arrays inside contents have the same length */
+/** Extension of ExportService that handles the logic of constructing a formatted table */
+class TextExportTableBuilder {
+    private edges: number[][] = [];
+
+    /** Make sure titles, alignments and all arrays inside rows have the same length */
     constructor(
-        private titles: string[],
-        private contents: string[][],
-        private alignments: Alignment[]
+        private readonly titles: string[],
+        private readonly rows: string[][],
+        private readonly alignments: Alignment[]
     ) {}
 
+    private get allRows(): string[][] {
+        return [this.titles, ...this.rows];
+    }
+
+    private get separator(): string {
+        return '─'.repeat(this.edges.at(-1)![1] + ROW_MARGIN);
+    }
+
+    private get titlesRow(): string {
+        return this.formatRow(this.titles);
+    }
+
+    private get formattedRows(): string {
+        return this.rows.map(row =>
+            this.formatRow(row)
+        ).join('\n');
+    }
+
     public build(): string {
-        return ''
+        this.calculateEdges();
+
+        return [
+            this.separator,
+            this.titlesRow,
+            this.separator,
+            this.formattedRows,
+            this.separator
+        ].join('\n') + '\n';
+    }
+
+    private calculateEdges(): void {
+        this.resetEdges();
+
+        let lastRightEdge = -ROW_MARGIN;
+        let leftEdge: number;
+        let rightEdge: number;
+
+        for (const [i, column] of _.unzip(this.allRows).entries()) {
+            leftEdge = lastRightEdge + ROW_MARGIN;
+            rightEdge = leftEdge;
+
+            for (const item of column) {
+                rightEdge = Math.max(rightEdge, leftEdge + item.length);
+            }
+
+            this.edges[i][0] = leftEdge;
+            this.edges[i][1] = rightEdge;
+            lastRightEdge = rightEdge;
+        }
+    }
+
+    private resetEdges(): void {
+        this.edges = Array.from({ length: this.titles.length }, () => [0, 0]);
+    }
+
+    private formatRow(row: string[]): string {
+        return row.map((item, i) =>
+            this.formatItem(item, this.edges[i][1] - this.edges[i][0], this.alignments[i])
+        ).join(' '.repeat(ROW_MARGIN)).trimEnd();
+    }
+
+    private formatItem(item: string, columnWidth: number, alignment: Alignment): string {
+        const padding = ' '.repeat(columnWidth - item.length);
+
+        return alignment === Alignment.left
+            ? item + padding
+            : padding + item;
     }
 }
