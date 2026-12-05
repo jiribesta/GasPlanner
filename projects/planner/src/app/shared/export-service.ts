@@ -13,6 +13,7 @@ import { DurationPipe } from '../pipes/duration.pipe';
 import { DiveResults } from './diveresults';
 import { BoundEvent, EventSeverity } from './models';
 import { TextConstants } from './TextConstants';
+import { StopsFilter } from './stopsFilter.service';
 
 @Injectable({
     providedIn: 'root',
@@ -26,7 +27,8 @@ export class ExportService {
         private language: LanguageService,
         private durationPipe: DurationPipe,
         private numPipe: LocaleNumberPipe,
-        private units: UnitConversion
+        private units: UnitConversion,
+        private stops: StopsFilter
     ) {}
 
     private get dive(): DiveSchedule {
@@ -55,7 +57,6 @@ export class ExportService {
             return this.translate.instant(TextConstants.cnsOverOneThousand);
         }
 
-        // LocaleNumberPipe never returns null for a number
         return this.numPipe.transform(this.dive.diveResult.cns, '1.0-0') + '%';
     }
 
@@ -76,11 +77,54 @@ export class ExportService {
     }
 
     private get tanks(): string {
-        return ''
+        const titles = [
+            this.translate.instant('waypointsTable.gas'),
+            `${this.translate.instant('tanksComplex.size')} [${this.units.volume}]`,
+            `${this.translate.instant('tanksComplex.pressure')} [${this.units.pressure}]`,
+            `${this.translate.instant('diveInfo.consumedTab')} [${this.units.volume}]`,
+            `${this.translate.instant('export.rockBottom')} [${this.units.volume}]`
+        ];
+        const contents = this.schedules.selectedTanks.tanks.map(tank => [
+            tank.name,
+            this.numPipe.transform(tank.size, '1.0-0'),
+            this.numPipe.transform(tank.startPressure, '1.0-0'),
+            this.numPipe.transform(tank.consumed, '1.0-0'),
+            this.numPipe.transform(tank.reserve, '1.0-0')
+        ]);
+        const alignments = [
+            Alignment.left,
+            Alignment.right,
+            Alignment.right,
+            Alignment.left,
+            Alignment.left
+        ];
+
+        const table = new TextExportTableBuilder(titles, contents, alignments).build();
+        return this.translate.instant('export.tanks') + '\n' + table;
     }
 
     private get plan(): string {
-        return ''
+        const titles = [
+            this.translate.instant('waypointsTable.gas'),
+            `${this.translate.instant('waypointsTable.depth')} [${this.units.length}]`,
+            `${this.translate.instant('waypointsTable.duration')} [min]`,
+            `${this.translate.instant('waypointsTable.run')} [min]`
+        ];
+        const contents = this.stops.wayPoints.map(waypoint => [
+            waypoint.gasName,
+            this.numPipe.transform(waypoint.endDepth, '1.0-0'),
+            this.durationPipe.transform(waypoint.duration, this.stops.totalDuration),
+            this.durationPipe.transform(waypoint.endTime, this.stops.totalDuration)
+        ]);
+        const alignments = [
+            Alignment.left,
+            Alignment.right,
+            Alignment.right,
+            Alignment.right
+        ];
+
+        const table = new TextExportTableBuilder(titles, contents, alignments).build();
+        return this.translate.instant('export.plan') + '\n' + table;
     }
 
     private get summary(): string {
@@ -345,5 +389,25 @@ class TextExportIssuesBuilder {
         }
 
         return metadata + issue.text;
+    }
+}
+
+enum Alignment {
+    left,
+    right
+}
+
+class TextExportTableBuilder {
+    private readonly row_margin = 2;
+
+    /** Make sure titles, alignments and all arrays inside contents have the same length */
+    constructor(
+        private titles: string[],
+        private contents: string[][],
+        private alignments: Alignment[]
+    ) {}
+
+    public build(): string {
+        return ''
     }
 }
