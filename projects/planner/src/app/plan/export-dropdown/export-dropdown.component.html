@@ -1,0 +1,12 @@
+<ul class="dropdown-menu dropdown-menu-end" mdbDropdownMenu>
+  <li>
+    <button type="button" class="dropdown-item" (click)="exportText()" data-testid="export-text">
+      {{ 'export.exportText' | translate }}
+    </button>
+  </li>
+  <li>
+    <button type="button" class="dropdown-item" (click)="exportPdf()" data-testid="export-pdf">
+      {{ 'export.exportPdf' | translate }}
+    </button>
+  </li>
+</ul>
