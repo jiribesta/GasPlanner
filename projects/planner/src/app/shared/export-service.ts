@@ -55,7 +55,7 @@ export class ExportService {
             : DateFormats.formatShortTime(this.dive.surfaceInterval) + ' min';
     }
 
-    private get cnsText(): string {
+    private get cns(): string {
         if (this.dive.diveResult.cns >= 1000) {
             return this.translate.instant(TextConstants.cnsOverOneThousand);
         }
@@ -166,7 +166,7 @@ export class ExportService {
             `${this.translate.instant('diveInfo.totalDiveTime')}: ${totalDuration} min`,
             `${this.translate.instant('diveInfo.timeToSurface')}: ${timeToSurface} min`,
             `${this.translate.instant('diveInfo.noDecoTime')}: ${noDecoTime} min`,
-            `${this.translate.instant('diveInfo.cnsToxicity')}: ${this.cnsText}`,
+            `${this.translate.instant('diveInfo.cnsToxicity')}: ${this.cns}`,
             `${this.translate.instant('diveInfo.otuToxicity')}: ${otu}`,
         ].join('\n') + '\n';
     }
