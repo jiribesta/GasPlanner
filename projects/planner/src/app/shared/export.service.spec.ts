@@ -4,7 +4,7 @@ import { ClipboardService } from 'ngx-clipboard';
 import { beforeEach, describe, expect, it } from 'vitest';
 import pkg from '../../../../../package.json';
 import { provideTestTranslate } from '../../testing/translate-testing.helpers';
-import { ExportService } from './export-service';
+import { ExportService } from './export.service';
 import { DiveSchedules } from './dive.schedules';
 import { UnitConversion } from './UnitConversion';
 import { ReloadDispatcher } from './reloadDispatcher';
