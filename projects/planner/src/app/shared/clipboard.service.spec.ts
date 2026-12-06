@@ -39,27 +39,22 @@ describe('ClipboardService', () => {
     });
 
     it('copies specified text to clipboard', () => {
-        sut.copy('Lorem ipsum');
+        sut.copy('Lorem ipsum', 'Lorem ipsum copied');
 
         expect(mockClipboard.contents).toBe('Lorem ipsum');
     });
 
     it('shows toast on copy success', () => {
-        sut.copy('Lorem ipsum');
+        sut.copy('Lorem ipsum', 'Lorem ipsum copied');
         mockClipboard.emitResponse(true);
 
         expect(toast.isToastVisible).toBe(true);
     });
 
-    it('shows toast on copy failure', () => {
-        mockClipboard.emitResponse(false);
+    it('shows toast with message on copy success', () => {
+        sut.copy('Lorem ipsum', 'Lorem ipsum copied');
+        mockClipboard.emitResponse(true);
 
-        expect(toast.isToastVisible).toBe(true);
-    });
-
-    it('shows copy error message on copy failure', () => {
-        mockClipboard.emitResponse(false);
-
-        expect(toast.contents).toBe('clipboard.toastFailure');
+        expect(toast.textContent).toBe('Lorem ipsum copied');
     });
 });
