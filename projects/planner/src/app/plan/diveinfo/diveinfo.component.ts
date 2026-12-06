@@ -29,7 +29,7 @@ import { LanguageService } from '../../shared/language.service';
 import { PreferencesStore } from '../../shared/preferencesStore';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { GasChartComponent } from '../gas-chart/gas-chart.component';
-import { ExportDropdown } from '../export-dropdown/export-dropdown.component';
+import { ExportDropdownComponent } from '../export-dropdown/export-dropdown.component';
 
 @Component({
     selector: 'app-diveinfo',
@@ -44,10 +44,10 @@ import { ExportDropdown } from '../export-dropdown/export-dropdown.component';
         TankChartComponent,
         GasChartComponent,
         DiveIssuesComponent,
+        ExportDropdownComponent,
         LocaleNumberPipe,
         DurationPipe,
         TranslatePipe,
-        ExportDropdown
     ]
 })
 export class DiveInfoComponent extends Streamed implements AfterViewInit {
