@@ -22,7 +22,7 @@ describe('ToastService', () => {
     it('shows specified toast contents', () => {
         sut.show('Lorem ipsum');
 
-        expect(sut.toastContents).toBe('Lorem ipsum');
+        expect(sut.textContent).toBe('Lorem ipsum');
     });
 
     it('hides toast', () => {
