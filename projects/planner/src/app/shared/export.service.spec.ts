@@ -1,6 +1,5 @@
 import { DatePipe } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
-import { ClipboardService } from 'ngx-clipboard';
 import { beforeEach, describe, expect, it } from 'vitest';
 import pkg from '../../../../../package.json';
 import { provideTestTranslate } from '../../testing/translate-testing.helpers';
@@ -21,6 +20,7 @@ import { LocaleNumberPipe } from '../pipes/locale-number.pipe';
 import { PlannerService } from './planner.service';
 import { WorkersFactoryCommon } from './serial.workers.factory';
 import { StopsFilter } from './stopsFilter.service';
+import { ClipboardService } from './clipboard.service';
 
 class MockClipboard implements Pick<ClipboardService, 'copy'> {
     contents = '';
@@ -217,8 +217,6 @@ describe('ExportService', () => {
 
             expect(mockClipboard.contents).not.toContain('EXPORT.ISSUES');
         });
-
-        it.todo('shows confirmation popup', () => {});
     });
 
     describe('PDF Export');

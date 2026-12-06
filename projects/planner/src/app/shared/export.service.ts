@@ -1,6 +1,5 @@
 import { Injectable } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { ClipboardService } from 'ngx-clipboard';
 import _ from 'lodash';
 import pkg from '../../../../../package.json';
 import { Salinity, OtuCalculator, GasMixtures } from 'scuba-physics';
@@ -16,6 +15,7 @@ import { BoundEvent, EventSeverity } from './models';
 import { TextConstants } from './TextConstants';
 import { StopsFilter } from './stopsFilter.service';
 import { ViewSwitchService } from './viewSwitchService';
+import { ClipboardService } from './clipboard.service';
 
 @Injectable({
     providedIn: 'root',
@@ -208,9 +208,9 @@ export class ExportService {
             `${this.issues}`,
             `${this.footer}`
         ].join('\n');
+        const exportMessage = this.translate.instant('export.textExportSuccess')
 
-        this.clipboard.copy(text);
-        // Show confirmation popup here
+        this.clipboard.copy(text, exportMessage);
     }
 
     public exportPdf(): void {
