@@ -9,6 +9,9 @@
     <button class="btn btn-sm btn-secondary ms-2" type="button" (click)="sharePlanQrCode()" title="{{ 'diveInfo.shareTitle' | translate }}">
       <fa-icon [icon]="qrCodeIcon"></fa-icon>
     </button>
+    @if (dive.calculated) {
+        <app-export-dropdown />
+    }
   </app-card-header>
 
   <div class="card-body card-minheight">
