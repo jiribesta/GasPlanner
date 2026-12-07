@@ -137,8 +137,8 @@ export class ExportService {
         const contents = this.stops.wayPoints.map(waypoint => [
             waypoint.gasName,
             this.language.formatNumber(waypoint.endDepth, '1.0-0'),
-            this.durationPipe.transform(waypoint.duration, this.stops.totalDuration),
-            this.durationPipe.transform(waypoint.endTime, this.stops.totalDuration)
+            DateFormats.formatDuration(waypoint.duration, this.stops.totalDuration, this.language.localeId),
+            DateFormats.formatDuration(waypoint.endTime, this.stops.totalDuration, this.language.localeId)
         ]);
         const alignments = [
             Alignment.left,
@@ -153,7 +153,7 @@ export class ExportService {
 
     private get summary(): string {
         const result = this.dive.diveResult;
-        const totalDuration = this.durationPipe.transform(result.totalDuration, result.totalDuration);
+        const totalDuration = DateFormats.formatDuration(result.totalDuration, result.totalDuration, this.language.localeId);
         const timeToSurface = this.language.formatNumber(result.timeToSurface, '1.0-0');
         const noDecoTime = this.language.formatNumber(result.noDecoTime, '1.0-0');
         const otu = this.language.formatNumber(result.otu, '1.0-0');
@@ -178,8 +178,7 @@ export class ExportService {
                 noDeco: this.dive.diveResult.noDecoTime
             },
             this.translate,
-            this.language,
-            this.durationPipe
+            this.language
         ).build();
 
         return issues
@@ -241,8 +240,7 @@ class TextExportIssuesBuilder {
         private dive: DiveResults,
         private context: IssuesContext,
         private translateService: TranslateService,
-        private languageService: LanguageService,
-        private durationPipe: DurationPipe
+        private languageService: LanguageService
     ) {}
 
     /** Builds bullet list of dive issues ready for text export */
@@ -405,7 +403,7 @@ class TextExportIssuesBuilder {
         let metadata = '';
 
         if (issue.timeStamp !== undefined) {
-            metadata += `${this.durationPipe.transform(issue.timeStamp, issue.timeStamp)} min`;
+            metadata += `${DateFormats.formatDuration(issue.timeStamp, issue.timeStamp, this.languageService.localeId)} min`;
         }
 
         if (issue.depth !== undefined) {

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import pkg from '../../../../../package.json';
@@ -15,8 +14,6 @@ import { Preferences } from './preferences';
 import { ViewStates } from './viewStates';
 import { LanguageService } from './language.service';
 import { StandardGradientsService } from './standard-gradients.service';
-import { DurationPipe } from '../pipes/duration.pipe';
-import { LocaleNumberPipe } from '../pipes/locale-number.pipe';
 import { PlannerService } from './planner.service';
 import { WorkersFactoryCommon } from './serial.workers.factory';
 import { StopsFilter } from './stopsFilter.service';
@@ -65,9 +62,6 @@ describe('ExportService', () => {
                 LanguageService,
                 StopsFilter,
                 StandardGradientsService,
-                LocaleNumberPipe,
-                DurationPipe,
-                DatePipe,
                 PlannerService,
                 WorkersFactoryCommon,
                 provideTestTranslate(),
