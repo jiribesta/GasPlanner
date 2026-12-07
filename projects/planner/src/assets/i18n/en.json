@@ -631,5 +631,8 @@
   },
   "modal": {
     "close": "Close"
+  },
+  "export": {
+    "export": "Export"
   }
 }
