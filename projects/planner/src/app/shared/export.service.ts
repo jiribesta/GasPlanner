@@ -8,8 +8,6 @@ import { StandardGradientsService } from './standard-gradients.service';
 import { UnitConversion } from './UnitConversion';
 import { DateFormats } from './formaters';
 import { LanguageService } from './language.service';
-import { LocaleNumberPipe } from '../pipes/locale-number.pipe';
-import { DurationPipe } from '../pipes/duration.pipe';
 import { DiveResults } from './diveresults';
 import { BoundEvent, EventSeverity } from './models';
 import { TextConstants } from './TextConstants';
@@ -28,8 +26,6 @@ export class ExportService {
         private translate: TranslateService,
         private language: LanguageService,
         private viewSwitch: ViewSwitchService,
-        private durationPipe: DurationPipe,
-        private numPipe: LocaleNumberPipe,
         private units: UnitConversion,
         private stops: StopsFilter
     ) {}
@@ -60,7 +56,7 @@ export class ExportService {
             return this.translate.instant(TextConstants.cnsOverOneThousand);
         }
 
-        return this.numPipe.transform(this.dive.diveResult.cns, '1.0-0') + '%';
+        return this.language.formatNumber(this.dive.diveResult.cns, '1.0-0') + '%';
     }
 
     private get tanksMetric(): [string[], string[][]] {
@@ -73,10 +69,10 @@ export class ExportService {
         ],
         this.schedules.selectedTanks.tanks.map(tank => [
                 tank.name,
-                this.numPipe.transform(tank.size, '1.0-0'),
-                this.numPipe.transform(tank.startPressure, '1.0-0'),
-                this.numPipe.transform(tank.consumed, '1.0-0'),
-                this.numPipe.transform(tank.reserve, '1.0-0')
+                this.language.formatNumber(tank.size, '1.0-0'),
+                this.language.formatNumber(tank.startPressure, '1.0-0'),
+                this.language.formatNumber(tank.consumed, '1.0-0'),
+                this.language.formatNumber(tank.reserve, '1.0-0')
             ]
         )];
     }
@@ -91,10 +87,10 @@ export class ExportService {
         ],
         this.schedules.selectedTanks.tanks.map((tank, i) => [
                 tank.name,
-                this.numPipe.transform(tank.size, '1.0-0'),
-                this.numPipe.transform(tank.startPressure, '1.0-0'),
-                this.numPipe.transform(this.dive.diveResult.consumedGases[i].consumed, '1.0-0'),
-                this.numPipe.transform(this.dive.diveResult.consumedGases[i].reserve, '1.0-0')
+                this.language.formatNumber(tank.size, '1.0-0'),
+                this.language.formatNumber(tank.startPressure, '1.0-0'),
+                this.language.formatNumber(this.dive.diveResult.consumedGases[i].consumed, '1.0-0'),
+                this.language.formatNumber(this.dive.diveResult.consumedGases[i].reserve, '1.0-0')
             ]
         )];
     }
@@ -140,7 +136,7 @@ export class ExportService {
         ];
         const contents = this.stops.wayPoints.map(waypoint => [
             waypoint.gasName,
-            this.numPipe.transform(waypoint.endDepth, '1.0-0'),
+            this.language.formatNumber(waypoint.endDepth, '1.0-0'),
             this.durationPipe.transform(waypoint.duration, this.stops.totalDuration),
             this.durationPipe.transform(waypoint.endTime, this.stops.totalDuration)
         ]);
@@ -158,9 +154,9 @@ export class ExportService {
     private get summary(): string {
         const result = this.dive.diveResult;
         const totalDuration = this.durationPipe.transform(result.totalDuration, result.totalDuration);
-        const timeToSurface = this.numPipe.transform(result.timeToSurface, '1.0-0');
-        const noDecoTime = this.numPipe.transform(result.noDecoTime, '1.0-0');
-        const otu = this.numPipe.transform(result.otu, '1.0-0');
+        const timeToSurface = this.language.formatNumber(result.timeToSurface, '1.0-0');
+        const noDecoTime = this.language.formatNumber(result.noDecoTime, '1.0-0');
+        const otu = this.language.formatNumber(result.otu, '1.0-0');
 
         return this.toUppercase(this.translate.instant('export.summary')) + '\n' + [
             `${this.translate.instant('diveInfo.totalDiveTime')}: ${totalDuration} min`,
