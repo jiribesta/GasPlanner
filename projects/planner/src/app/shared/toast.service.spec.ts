@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastService } from './toast.service';
 
 describe('ToastService', () => {
@@ -11,6 +11,10 @@ describe('ToastService', () => {
         });
 
         sut = TestBed.inject(ToastService);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
     });
 
     it('shows toast', () => {
@@ -27,6 +31,15 @@ describe('ToastService', () => {
 
     it('hides toast', () => {
         sut.hide();
+
+        expect(sut.isToastVisible).toBe(false);
+    });
+
+    it('hides toast after 5 seconds', () => {
+        vi.useFakeTimers();
+
+        sut.show('Lorem ipsum');
+        vi.advanceTimersByTime(5000);
 
         expect(sut.isToastVisible).toBe(false);
     });
