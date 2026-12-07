@@ -1,12 +1,27 @@
-<ul class="dropdown-menu dropdown-menu-end" mdbDropdownMenu>
-  <li>
-    <button type="button" class="dropdown-item" (click)="exportText()" data-testid="export-text">
-      {{ 'export.exportText' | translate }}
-    </button>
-  </li>
-  <li>
-    <button type="button" class="dropdown-item" (click)="exportPdf()" data-testid="export-pdf">
-      {{ 'export.exportPdf' | translate }}
-    </button>
-  </li>
-</ul>
+<div class="dropdown" mdbDropdown>
+  <button
+    type="button"
+    // Style based on whether it is in the main menu or in the dive info card
+    [class]="variant() === 'card'
+      ? 'btn btn-sm btn-secondary ms-2 dropdown-toggle'
+      : 'dropdown-item dropdown-toggle'"
+    mdbDropdownToggle
+    aria-expanded="false"
+    (click)="$event.stopPropagation()"
+  >
+    {{ 'export.export' | translate }}
+  </button>
+
+  <ul class="dropdown-menu dropdown-menu-end" mdbDropdownMenu>
+    <li>
+      <button type="button" class="dropdown-item" (click)="exportText()">
+        {{ 'export.exportText' | translate }}
+      </button>
+    </li>
+    <li>
+      <button type="button" class="dropdown-item" (click)="exportPdf()">
+        {{ 'export.exportPdf' | translate }}
+      </button>
+    </li>
+  </ul>
+</div>
