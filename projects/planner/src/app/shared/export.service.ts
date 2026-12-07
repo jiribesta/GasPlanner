@@ -96,7 +96,7 @@ export class ExportService {
     }
 
     private get title(): string {
-        return this.dive.title + '\n';
+        return this.toUppercase(this.dive.title) + '\n';
     }
 
     private get options(): string {
@@ -104,9 +104,9 @@ export class ExportService {
         const gradient = this.gradients.labelFor(options.gfLow, options.gfHigh);
 
         return [
-            `${this.translate.instant('salinity.label')}: ${this.salinity}`,
+            `${this.translate.instant('salinity.label')} ${this.salinity}`,
             `${this.translate.instant('altitude.label')}: ${options.altitude} ${this.units.altitude}`,
-            `${this.translate.instant('gradients.title')}: ${this.translate.instant(gradient)}`,
+            `${this.translate.instant('gradients.title')} ${this.translate.instant(gradient)}`,
             `${this.translate.instant('surfaceInterval.label')}: ${this.surfaceInterval}`,
         ].join('\n') + '\n';
     }
