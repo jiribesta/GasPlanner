@@ -18,7 +18,7 @@ export class ExportDropdownComponent {
         this.export.exportText();
     }
 
-    protected exportPdf(): void {
-        this.export.exportPdf();
+    protected async exportPdf(): Promise<void> {
+        await this.export.exportPdf();
     }
 }

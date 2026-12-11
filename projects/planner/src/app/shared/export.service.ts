@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import * as Plotly from 'plotly.js-dist';
 import _ from 'lodash';
 import pdfMake from 'pdfmake/build/pdfmake';
 import pdfFonts from 'pdfmake/build/vfs_fonts';
@@ -22,6 +23,8 @@ import { TextConstants } from './TextConstants';
 import { StopsFilter } from './stopsFilter.service';
 import { ViewSwitchService } from './viewSwitchService';
 import { ClipboardService } from './clipboard.service';
+import { ChartPlotter, ChartPlotterFactory } from './chartPlotter';
+import { ResamplingService } from './ResamplingService';
 
 @Injectable({
     providedIn: 'root',
@@ -60,6 +63,7 @@ export class ExportService {
         private clipboard: ClipboardService,
         private schedules: DiveSchedules,
         private gradients: StandardGradientsService,
+        private resampling: ResamplingService,
         private translate: TranslateService,
         private language: LanguageService,
         private viewSwitch: ViewSwitchService,
@@ -227,8 +231,6 @@ export class ExportService {
         ];
     }
 
-    // Text formatting
-
     private get titleText(): string {
         return `${this.toUppercase(this.title)}\n`;
     }
@@ -343,7 +345,7 @@ export class ExportService {
         );
     }
 
-    public exportPdf(): void {
+    public async exportPdf(): Promise<void> {
         pdfMake.addVirtualFileSystem(pdfFonts);
 
         const docDefinition: TDocumentDefinitions = {
@@ -354,6 +356,7 @@ export class ExportService {
             content: [
                 this.titlePdf,
                 this.optionsPdf,
+                await this.chart(),
                 ...this.tanksPdf,
                 ...this.planPdf,
                 ...this.summaryPdf,
@@ -394,6 +397,51 @@ export class ExportService {
             this.sectionHeadingPdf(title),
             { text: body, style: 'body' }
         ];
+    }
+
+    private async chart(): Promise<Content> {
+        const element = document.createElement('div');
+        element.id = 'pdf-export-plan-chart';
+        Object.assign(element.style, {
+            position: 'fixed',
+            left: '-10000px',
+            top: '0',
+            width: '1400px',
+            height: '700px'
+        });
+        document.body.appendChild(element);
+
+        const chartPlotterFactory = new ChartPlotterFactory(
+            this.resampling,
+            this.units,
+            key => this.translate.instant(key)
+        );
+        const profileTraces = chartPlotterFactory.create(
+            () => this.dive.diveResult
+        );
+        const plotter = new ChartPlotter(
+            element.id,
+            () => profileTraces.chartEnd,
+            chartPlotterFactory,
+            profileTraces
+        );
+        await plotter.plotAllCharts();
+
+        const chartUrl = await Plotly.toImage(element, {
+            format: 'png',
+            width: 912,
+            height: 480
+        });
+
+        Plotly.purge(element);
+        element.remove();
+
+        return {
+            image: chartUrl,
+            width: 500,
+            alignment: 'center',
+            margin: [0, 8, 0, 8]
+        };
     }
 }
 

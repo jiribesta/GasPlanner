@@ -1,14 +1,3 @@
-const pdfMakeMock = vi.hoisted(() => ({
-    addVirtualFileSystem: vi.fn(),
-    createPdf: vi.fn(),
-}));
-
-vi.mock('pdfmake/build/pdfmake', () => ({
-    __esModule: true,
-    default: pdfMakeMock,
-}));
-
-
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import pkg from '../../../../../package.json';
@@ -29,14 +18,27 @@ import { PlannerService } from './planner.service';
 import { WorkersFactoryCommon } from './serial.workers.factory';
 import { StopsFilter } from './stopsFilter.service';
 import { ClipboardService } from './clipboard.service';
+import { ResamplingService } from './ResamplingService';
 
-class MockClipboard implements Pick<ClipboardService, 'copy'> {
-    contents = '';
+const chartDataUrl = 'data:image/png;base64,test-image';
 
-    public copy(text: string): void {
-        this.contents = text;
-    }
-}
+const plotlyMock = vi.hoisted(() => ({
+    react: vi.fn(),
+    toImage: vi.fn(),
+    purge: vi.fn()
+}));
+
+vi.mock('plotly.js-dist', () => plotlyMock);
+
+const pdfMakeMock = vi.hoisted(() => ({
+    addVirtualFileSystem: vi.fn(),
+    createPdf: vi.fn(),
+}));
+
+vi.mock('pdfmake/build/pdfmake', () => ({
+    __esModule: true,
+    default: pdfMakeMock,
+}));
 
 // Extracts visible text from pdfmake text, table, and bullet-list nodes.
 function collectPdfText(node: unknown): string[] {
@@ -72,6 +74,14 @@ function collectPdfText(node: unknown): string[] {
     return [];
 }
 
+class MockClipboard implements Pick<ClipboardService, 'copy'> {
+    contents = '';
+
+    public copy(text: string): void {
+        this.contents = text;
+    }
+}
+
 describe('ExportService', () => {
     let pdfDownload: ReturnType<typeof vi.fn>;
     let sut: ExportService;
@@ -98,6 +108,11 @@ describe('ExportService', () => {
         pdfDownload = vi.fn();
         pdfMakeMock.createPdf.mockReturnValue({ download: pdfDownload });
 
+        plotlyMock.react.mockReset().mockResolvedValue(undefined);
+        plotlyMock.toImage.mockReset().mockResolvedValue(chartDataUrl);
+        plotlyMock.purge.mockReset();
+
+
         TestBed.configureTestingModule({
             providers: [
                 ExportService,
@@ -113,6 +128,7 @@ describe('ExportService', () => {
                 LanguageService,
                 StopsFilter,
                 StandardGradientsService,
+                ResamplingService,
                 PlannerService,
                 WorkersFactoryCommon,
                 provideTestTranslate(),
@@ -274,16 +290,16 @@ describe('ExportService', () => {
                 .filter(Boolean);
         }
 
-        it('includes title', () => {
-            sut.exportPdf();
+        it('includes title', async () => {
+            await sut.exportPdf();
 
             expect(pdfTextLines()).toEqual(
                 expect.arrayContaining(['2. CIRCUIT.OC 55 M, 45 MIN']),
             );
         });
 
-        it('includes dive options', () => {
-            sut.exportPdf();
+        it('includes dive options', async () => {
+            await sut.exportPdf();
 
             expect(pdfTextLines()).toEqual(expect.arrayContaining([
                 'salinity.label salinity.brackish',
@@ -293,10 +309,34 @@ describe('ExportService', () => {
             ]));
         });
 
-        it.todo('includes chart', () => {});
+        it('includes chart', async () => {
+            await sut.exportPdf();
 
-        it('includes tanks', () => {
-            sut.exportPdf();
+            const definition = pdfMakeMock.createPdf.mock.calls.at(-1)?.[0] as
+                | { content: unknown[] }
+                | undefined;
+
+            const imageNode = definition?.content.find(
+                (node): node is Record<string, unknown> =>
+                    typeof node === 'object' &&
+                    node !== null &&
+                    'image' in node
+            );
+
+            expect(plotlyMock.toImage).toHaveBeenCalledWith(
+                expect.any(HTMLElement),
+                { format: 'png', width: 912, height: 480 }
+            );
+            expect(imageNode).toEqual(expect.objectContaining({
+                image: chartDataUrl,
+                width: 500,
+                alignment: 'center'
+            }));
+        });
+
+
+        it('includes tanks', async () => {
+            await sut.exportPdf();
 
             expect(pdfTextLines()).toEqual(expect.arrayContaining([
                 'EXPORT.TANKS',
@@ -314,8 +354,8 @@ describe('ExportService', () => {
             ]));
         });
 
-        it('includes waypoint plan', () => {
-            sut.exportPdf();
+        it('includes waypoint plan', async () => {
+            await sut.exportPdf();
 
             expect(pdfTextLines()).toEqual(expect.arrayContaining([
                 'EXPORT.PLAN',
@@ -334,8 +374,8 @@ describe('ExportService', () => {
             ]));
         });
 
-        it('includes summary', () => {
-            sut.exportPdf();
+        it('includes summary', async () => {
+            await sut.exportPdf();
 
             expect(pdfTextLines()).toEqual(expect.arrayContaining([
                 'EXPORT.SUMMARY',
@@ -347,8 +387,8 @@ describe('ExportService', () => {
             ]));
         });
 
-        it('includes issues', () => {
-            sut.exportPdf();
+        it('includes issues', async () => {
+            await sut.exportPdf();
 
             expect(pdfTextLines()).toEqual(expect.arrayContaining([
                 'EXPORT.ISSUES',
@@ -362,8 +402,8 @@ describe('ExportService', () => {
             ]));
         });
 
-        it('includes footer', () => {
-            sut.exportPdf();
+        it('includes footer', async () => {
+            await sut.exportPdf();
 
             expect(pdfTextLines()).toEqual(expect.arrayContaining([
                 'about.disclaimerText',
@@ -371,9 +411,9 @@ describe('ExportService', () => {
             ]));
         });
 
-        it('shows consumed gas in liters when user prefers liters', () => {
+        it('shows consumed gas in liters when user prefers liters', async () => {
             viewSwitch.switchConsumption();
-            sut.exportPdf();
+            await sut.exportPdf();
 
             expect(pdfTextLines()).toEqual(expect.arrayContaining([
                 'EXPORT.TANKS',
@@ -388,16 +428,16 @@ describe('ExportService', () => {
             ]));
         });
 
-        it('omits issues when there are no issues', () => {
+        it('omits issues when there are no issues', async () => {
             loadSimpleDive();
 
-            sut.exportPdf();
+            await sut.exportPdf();
 
             expect(pdfTextLines()).not.toContain('EXPORT.ISSUES');
         });
 
-        it('downloads the created PDF', () => {
-            sut.exportPdf();
+        it('downloads the created PDF', async () => {
+            await sut.exportPdf();
 
             expect([
                 pdfMakeMock.createPdf.mock.calls.length,
