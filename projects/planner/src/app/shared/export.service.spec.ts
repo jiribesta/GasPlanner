@@ -82,16 +82,16 @@ describe('ExportService', () => {
         it('includes title', () => {
             sut.exportText();
 
-            expect(mockClipboard.contents).toContain('2. circuit.oc 55 m, 45 min');
+            expect(mockClipboard.contents).toContain('2. CIRCUIT.OC 55 M, 45 MIN');
         });
 
         it('includes dive options', () => {
             sut.exportText();
 
             const expected = [
-                'salinity.label: salinity.brackish',
+                'salinity.label salinity.brackish',
                 'altitude.label: 5 m.a.s.l',
-                'gradients.title: gradients.high',
+                'gradients.title gradients.high',
                 'surfaceInterval.label: 01:00 min',
             ].join('\n');
             expect(mockClipboard.contents).toContain(expected);
@@ -180,7 +180,7 @@ describe('ExportService', () => {
             sut.exportText();
 
             const expected = [
-                'about.disclaimerLabel',
+                'about.disclaimerText',
                 `GasPlanner ${pkg.version}`,
             ].join('\n');
             expect(mockClipboard.contents).toContain(expected);
