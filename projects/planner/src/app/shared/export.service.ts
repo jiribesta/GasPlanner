@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import _ from 'lodash';
+import pdfMake from 'pdfmake/build/pdfmake';
+import pdfFonts from 'pdfmake/build/vfs_fonts';
 import pkg from '../../../../../package.json';
 import { Salinity, OtuCalculator, GasMixtures } from 'scuba-physics';
 import { DiveSchedule, DiveSchedules } from './dive.schedules';
@@ -111,7 +113,7 @@ export class ExportService {
         ].join('\n') + '\n';
     }
 
-    private get tanks(): string {
+    private get tanks(): [string[], string[][], Alignment[]] {
         const [titles, contents] = this.viewSwitch.consumptionInLiters
             ? this.tanksImperial
             : this.tanksMetric;
@@ -123,17 +125,26 @@ export class ExportService {
             Alignment.left
         ];
 
-        const table = new TextExportTableBuilder(titles, contents, alignments).build();
+        return [titles, contents, alignments];
+    }
+
+    private get tanksText(): string {
+        const table = new TextExportTableBuilder(...this.tanks).build();
         return this.toUppercase(this.translate.instant('export.tanks')) + '\n' + table;
     }
 
-    private get plan(): string {
+    private get tanksPdf() {
+        const table = new PdfExportTableBuilder(...this.tanks).build();
+        return table;
+    }
+
+    private get plan(): [string[], string[][], Alignment[]] {
         const titles = [
             this.translate.instant('waypointsTable.gas'),
             `${this.translate.instant('waypointsTable.depth')} [${this.units.length}]`,
             `${this.translate.instant('waypointsTable.duration')} [min]`,
             `${this.translate.instant('waypointsTable.run')} [min]`
-        ];
+        ] as string[];
         const contents = this.stops.wayPoints.map(waypoint => [
             waypoint.gasName,
             this.language.formatNumber(waypoint.endDepth, '1.0-0'),
@@ -147,8 +158,17 @@ export class ExportService {
             Alignment.right
         ];
 
-        const table = new TextExportTableBuilder(titles, contents, alignments).build();
+        return [titles, contents, alignments];
+    }
+
+    private get planText(): string {
+        const table = new TextExportTableBuilder(...this.plan).build();
         return this.toUppercase(this.translate.instant('export.plan')) + '\n' + table;
+    }
+
+    private get planPdf() {
+        const table = new PdfExportTableBuilder(...this.plan).build();
+        return table;
     }
 
     private get summary(): string {
@@ -188,7 +208,7 @@ export class ExportService {
 
     private get footer(): string {
         return [
-            `${this.translate.instant('about.disclaimerLabel')}`,
+            `${this.translate.instant('about.disclaimerText')}`,
             `GasPlanner ${pkg.version}`
         ].join('\n') + '\n';
     }
@@ -197,8 +217,8 @@ export class ExportService {
         const text = [
             `${this.title}`,
             `${this.options}`,
-            `${this.tanks}`,
-            `${this.plan}`,
+            `${this.tanksText}`,
+            `${this.planText}`,
             `${this.summary}`,
             `${this.issues}`,
             `${this.footer}`
@@ -209,6 +229,21 @@ export class ExportService {
     }
 
     public exportPdf(): void {
+        pdfMake.addVirtualFileSystem(pdfFonts);
+
+        const docDefinition = {
+            content: [
+                `${this.title}`,
+                `${this.options}`,
+                this.tanksPdf,
+                this.planPdf,
+                `${this.summary}`,
+                `${this.issues}`,
+                `${this.footer}`
+            ]
+        } as any;
+
+        pdfMake.createPdf(docDefinition).download(`${this.dive.title}.pdf`);
     }
 
     private toUppercase(str: string): string {
@@ -424,8 +459,8 @@ class TextExportIssuesBuilder {
 }
 
 enum Alignment {
-    left,
-    right
+    left = 'left',
+    right = 'right'
 }
 
 const ROW_MARGIN = 2;
@@ -508,5 +543,50 @@ class TextExportTableBuilder {
         return alignment === Alignment.left
             ? item + padding
             : padding + item;
+    }
+}
+
+/** Extension of ExportService that handles the logic of constructing a pdfmake table */
+class PdfExportTableBuilder {
+    /** Make sure titles, alignments and all arrays inside rows have the same length */
+    constructor(
+        private readonly titles: string[],
+        private readonly rows: string[][],
+        private readonly alignments: Alignment[]
+    ) {}
+
+    private get titlesRow() {
+        return this.titles.map((text, i) => ({
+            text,
+            bold: true,
+            color: '#FFFFFF',
+            fillColor: '#263746',
+            alignment: this.alignments[i],
+            margin: [5, 6, 5, 6]
+        }));
+    }
+
+    private get dataRows() {
+        return this.rows.map((row, rowIndex) =>
+            row.map((text, i) => ({
+                text,
+                alignment: this.alignments[i],
+                fillColor: rowIndex % 2 === 0 ? '#F2F5F7' : '#FFFFFF',
+                margin: [5, 4, 5, 4]
+            }))
+        );
+    }
+
+    public build() {
+        return {
+            table: {
+                headerRows: 1,
+                widths: this.titles.map(() => '*'),
+                body: [this.titlesRow, ...this.dataRows],
+                dontBreakRows: true,
+                keepWithHeaderRows: 1
+            },
+            layout: 'lightHorizontalLines'
+        };
     }
 }
