@@ -21,6 +21,35 @@ import { ClipboardService } from './clipboard.service';
     providedIn: 'root',
 })
 export class ExportService {
+    private readonly pdfStyles = {
+        title: {
+            fontSize: 18,
+            bold: true,
+            color: '#263746',
+            margin: [0, 0, 0, 10]
+        },
+        metadata: {
+            fontSize: 9,
+            color: '#4B5563',
+            margin: [0, 0, 0, 3]
+        },
+        sectionHeading: {
+            fontSize: 12,
+            bold: true,
+            color: '#263746',
+            margin: [0, 14, 0, 6]
+        },
+        body: {
+            fontSize: 9,
+            margin: [0, 0, 0, 8]
+        },
+        disclaimer: {
+            fontSize: 8,
+            color: '#555555',
+            margin: [0, 16, 0, 0]
+        }
+    };
+
     constructor(
         private clipboard: ClipboardService,
         private schedules: DiveSchedules,
@@ -97,11 +126,13 @@ export class ExportService {
         )];
     }
 
+    // Shared data getters
+
     private get title(): string {
-        return this.toUppercase(this.dive.title) + '\n';
+        return this.dive.title;
     }
 
-    private get options(): string {
+    private get options(): string[] {
         const options = this.schedules.selectedOptions;
         const gradient = this.gradients.labelFor(options.gfLow, options.gfHigh);
 
@@ -109,8 +140,8 @@ export class ExportService {
             `${this.translate.instant('salinity.label')} ${this.salinity}`,
             `${this.translate.instant('altitude.label')}: ${options.altitude} ${this.units.altitude}`,
             `${this.translate.instant('gradients.title')} ${this.translate.instant(gradient)}`,
-            `${this.translate.instant('surfaceInterval.label')}: ${this.surfaceInterval}`,
-        ].join('\n') + '\n';
+            `${this.translate.instant('surfaceInterval.label')}: ${this.surfaceInterval}`
+        ];
     }
 
     private get tanks(): [string[], string[][], Alignment[]] {
@@ -126,16 +157,6 @@ export class ExportService {
         ];
 
         return [titles, contents, alignments];
-    }
-
-    private get tanksText(): string {
-        const table = new TextExportTableBuilder(...this.tanks).build();
-        return this.toUppercase(this.translate.instant('export.tanks')) + '\n' + table;
-    }
-
-    private get tanksPdf() {
-        const table = new PdfExportTableBuilder(...this.tanks).build();
-        return table;
     }
 
     private get plan(): [string[], string[][], Alignment[]] {
@@ -161,34 +182,25 @@ export class ExportService {
         return [titles, contents, alignments];
     }
 
-    private get planText(): string {
-        const table = new TextExportTableBuilder(...this.plan).build();
-        return this.toUppercase(this.translate.instant('export.plan')) + '\n' + table;
-    }
-
-    private get planPdf() {
-        const table = new PdfExportTableBuilder(...this.plan).build();
-        return table;
-    }
-
-    private get summary(): string {
+    private get summary(): string[] {
         const result = this.dive.diveResult;
-        const totalDuration = DateFormats.formatDuration(result.totalDuration, result.totalDuration, this.language.localeId);
-        const timeToSurface = this.language.formatNumber(result.timeToSurface, '1.0-0');
-        const noDecoTime = this.language.formatNumber(result.noDecoTime, '1.0-0');
-        const otu = this.language.formatNumber(result.otu, '1.0-0');
+        const totalDuration = DateFormats.formatDuration(
+            result.totalDuration,
+            result.totalDuration,
+            this.language.localeId
+        );
 
-        return this.toUppercase(this.translate.instant('export.summary')) + '\n' + [
+        return [
             `${this.translate.instant('diveInfo.totalDiveTime')}: ${totalDuration} min`,
-            `${this.translate.instant('diveInfo.timeToSurface')}: ${timeToSurface} min`,
-            `${this.translate.instant('diveInfo.noDecoTime')}: ${noDecoTime} min`,
+            `${this.translate.instant('diveInfo.timeToSurface')}: ${this.language.formatNumber(result.timeToSurface, '1.0-0')} min`,
+            `${this.translate.instant('diveInfo.noDecoTime')}: ${this.language.formatNumber(result.noDecoTime, '1.0-0')} min`,
             `${this.translate.instant('diveInfo.cnsToxicity')}: ${this.cns}`,
-            `${this.translate.instant('diveInfo.otuToxicity')}: ${otu}`,
-        ].join('\n') + '\n';
+            `${this.translate.instant('diveInfo.otuToxicity')}: ${this.language.formatNumber(result.otu, '1.0-0')}`
+        ];
     }
 
-    private get issues(): string {
-        const issues = new TextExportIssuesBuilder(
+    private get issues(): string[] {
+        return new ExportIssuesBuilder(
             this.dive.diveResult,
             {
                 lengthUnit: this.units.length,
@@ -200,54 +212,182 @@ export class ExportService {
             this.translate,
             this.language
         ).build();
-
-        return issues
-            ? this.toUppercase(this.translate.instant('export.issues')) + '\n' + issues
-            : '';
     }
 
-    private get footer(): string {
+    private get footer(): string[] {
         return [
-            `${this.translate.instant('about.disclaimerText')}`,
+            this.translate.instant('about.disclaimerText'),
             `GasPlanner ${pkg.version}`
-        ].join('\n') + '\n';
+        ];
+    }
+
+    // Text formatting
+
+    private get titleText(): string {
+        return `${this.toUppercase(this.title)}\n`;
+    }
+
+    private get optionsText(): string {
+        return `${this.options.join('\n')}\n`;
+    }
+
+    private get tanksText(): string {
+        const table = new TextExportTableBuilder(...this.tanks).build();
+        return `${this.toUppercase(this.translate.instant('export.tanks'))}\n${table}`;
+    }
+
+    private get planText(): string {
+        const table = new TextExportTableBuilder(...this.plan).build();
+        return `${this.toUppercase(this.translate.instant('export.plan'))}\n${table}`;
+    }
+
+    private get summaryText(): string {
+        return this.textSection('export.summary', this.summary.join('\n'));
+    }
+
+
+    private get issuesText(): string {
+        const issues = this.issues;
+        const body = issues.map(issue => `- ${issue}`).join('\n');
+
+        return this.textSection('export.issues', body);
+    }
+
+    private get footerText(): string {
+        return `${this.footer.join('\n')}\n`;
+    }
+
+    // PDF formatting
+
+    private get titlePdf() {
+        return {
+            text: this.toUppercase(this.title),
+            style: 'title'
+        };
+    }
+
+    private get optionsPdf() {
+        return {
+            text: this.options.join('\n'),
+            style: 'metadata',
+            margin: [0, 0, 0, 8]
+        };
+    }
+
+    private get tanksPdf() {
+        return [
+            this.sectionHeadingPdf(this.translate.instant('export.tanks')),
+            new PdfExportTableBuilder(...this.tanks).build()
+        ];
+    }
+
+    private get planPdf() {
+        return [
+            this.sectionHeadingPdf(this.translate.instant('export.plan')),
+            new PdfExportTableBuilder(...this.plan).build()
+        ];
+    }
+
+    private get summaryPdf() {
+        return this.pdfTextSection(
+            this.translate.instant('export.summary'),
+            this.summary.join('\n')
+        );
+    }
+
+    private get issuesPdf() {
+        const issues = this.issues;
+
+        if (issues.length === 0) {
+            return [];
+        }
+
+        return [
+            this.sectionHeadingPdf(this.translate.instant('export.issues')),
+            {
+                ul: [...issues],
+                style: 'body'
+            }
+        ];
+    }
+
+    private get footerPdf() {
+        return {
+            text: this.footer.join('\n'),
+            style: 'disclaimer'
+        };
     }
 
     public exportText(): void {
         const text = [
-            `${this.title}`,
-            `${this.options}`,
-            `${this.tanksText}`,
-            `${this.planText}`,
-            `${this.summary}`,
-            `${this.issues}`,
-            `${this.footer}`
-        ].join('\n');
-        const exportMessage = this.translate.instant('export.textExportSuccess')
+            this.titleText,
+            this.optionsText,
+            this.tanksText,
+            this.planText,
+            this.summaryText,
+            this.issuesText,
+            this.footerText
+        ]
+        .filter(Boolean)  // Exclude issues if there are none
+        .join('\n');
 
-        this.clipboard.copy(text, exportMessage);
+        this.clipboard.copy(
+            text,
+            this.translate.instant('export.textExportSuccess')
+        );
     }
 
     public exportPdf(): void {
         pdfMake.addVirtualFileSystem(pdfFonts);
 
-        const docDefinition = {
+        const docDefinition: any = {
+            pageSize: 'A4',
+            pageMargins: [36, 40, 36, 40],
+            defaultStyle: { fontSize: 9 },
+            styles: this.pdfStyles,
             content: [
-                `${this.title}`,
-                `${this.options}`,
-                this.tanksPdf,
-                this.planPdf,
-                `${this.summary}`,
-                `${this.issues}`,
-                `${this.footer}`
+                this.titlePdf,
+                this.optionsPdf,
+                ...this.tanksPdf,
+                ...this.planPdf,
+                ...this.summaryPdf,
+                ...this.issuesPdf,
+                this.footerPdf
             ]
-        } as any;
+        };
 
         pdfMake.createPdf(docDefinition).download(`${this.dive.title}.pdf`);
     }
 
     private toUppercase(str: string): string {
         return str.toLocaleUpperCase(this.language.localeId);
+    }
+
+    private textSection(titleKey: string, body: string): string {
+        if (!body.trim()) {
+            return '';
+        }
+
+        const title = this.toUppercase(this.translate.instant(titleKey));
+        return `${title}\n${body}\n`;
+    }
+
+    private sectionHeadingPdf(text: string) {
+        return {
+            text: this.toUppercase(text),
+            style: 'sectionHeading'
+        };
+    }
+
+    private pdfTextSection(title: string, body: string) {
+        if (!body.trim()) {
+            return [];
+        }
+
+        return [
+            this.sectionHeadingPdf(title),
+            { text: body, style: 'body' }
+        ];
     }
 }
 
@@ -267,8 +407,8 @@ interface IssuesContext {
     noDeco: number;
 }
 
-/** Extension of ExportService that handles the logic of constructing the issues bullet list */
-class TextExportIssuesBuilder {
+/** Extension of ExportService that handles the logic of constructing the list of issues */
+class ExportIssuesBuilder {
     private issues: DiveIssue[] = [];
 
     constructor(
@@ -278,20 +418,13 @@ class TextExportIssuesBuilder {
         private languageService: LanguageService
     ) {}
 
-    /** Builds bullet list of dive issues ready for text export */
-    public build(): string {
+    /** Builds list of dive issues ready for export formatting */
+    public build(): string[] {
         this.issues = [];
 
         this.fillIssues();
 
-        if (this.issues.length === 0) {
-            return '';
-        }
-
-        return this.issues.map(issue =>
-            `- ${this.issueToText(issue)}`
-        )
-        .join('\n') + '\n';
+        return this.issues.map(issue => this.issueToText(issue));
     }
 
     private fillIssues(): void {
