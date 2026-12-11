@@ -3,6 +3,12 @@ import { TranslateService } from '@ngx-translate/core';
 import _ from 'lodash';
 import pdfMake from 'pdfmake/build/pdfmake';
 import pdfFonts from 'pdfmake/build/vfs_fonts';
+import type {
+    Content,
+    StyleDictionary,
+    TDocumentDefinitions,
+    TableCell,
+} from 'pdfmake/interfaces';
 import pkg from '../../../../../package.json';
 import { Salinity, OtuCalculator, GasMixtures } from 'scuba-physics';
 import { DiveSchedule, DiveSchedules } from './dive.schedules';
@@ -48,7 +54,7 @@ export class ExportService {
             color: '#555555',
             margin: [0, 16, 0, 0]
         }
-    };
+    } as StyleDictionary;
 
     constructor(
         private clipboard: ClipboardService,
@@ -259,14 +265,14 @@ export class ExportService {
 
     // PDF formatting
 
-    private get titlePdf() {
+    private get titlePdf(): Content {
         return {
             text: this.toUppercase(this.title),
             style: 'title'
         };
     }
 
-    private get optionsPdf() {
+    private get optionsPdf(): Content {
         return {
             text: this.options.join('\n'),
             style: 'metadata',
@@ -274,28 +280,28 @@ export class ExportService {
         };
     }
 
-    private get tanksPdf() {
+    private get tanksPdf(): Content[] {
         return [
             this.sectionHeadingPdf(this.translate.instant('export.tanks')),
             new PdfExportTableBuilder(...this.tanks).build()
         ];
     }
 
-    private get planPdf() {
+    private get planPdf(): Content[] {
         return [
             this.sectionHeadingPdf(this.translate.instant('export.plan')),
             new PdfExportTableBuilder(...this.plan).build()
         ];
     }
 
-    private get summaryPdf() {
+    private get summaryPdf(): Content[] {
         return this.pdfTextSection(
             this.translate.instant('export.summary'),
             this.summary.join('\n')
         );
     }
 
-    private get issuesPdf() {
+    private get issuesPdf(): Content[] {
         const issues = this.issues;
 
         if (issues.length === 0) {
@@ -311,7 +317,7 @@ export class ExportService {
         ];
     }
 
-    private get footerPdf() {
+    private get footerPdf(): Content {
         return {
             text: this.footer.join('\n'),
             style: 'disclaimer'
@@ -340,7 +346,7 @@ export class ExportService {
     public exportPdf(): void {
         pdfMake.addVirtualFileSystem(pdfFonts);
 
-        const docDefinition: any = {
+        const docDefinition: TDocumentDefinitions = {
             pageSize: 'A4',
             pageMargins: [36, 40, 36, 40],
             defaultStyle: { fontSize: 9 },
@@ -372,14 +378,14 @@ export class ExportService {
         return `${title}\n${body}\n`;
     }
 
-    private sectionHeadingPdf(text: string) {
+    private sectionHeadingPdf(text: string): Content {
         return {
             text: this.toUppercase(text),
             style: 'sectionHeading'
         };
     }
 
-    private pdfTextSection(title: string, body: string) {
+    private pdfTextSection(title: string, body: string): Content[] {
         if (!body.trim()) {
             return [];
         }
@@ -688,7 +694,7 @@ class PdfExportTableBuilder {
         private readonly alignments: Alignment[]
     ) {}
 
-    private get titlesRow() {
+    private get titlesRow(): TableCell[] {
         return this.titles.map((text, i) => ({
             text,
             bold: true,
@@ -699,7 +705,7 @@ class PdfExportTableBuilder {
         }));
     }
 
-    private get dataRows() {
+    private get dataRows(): TableCell[][] {
         return this.rows.map((row, rowIndex) =>
             row.map((text, i) => ({
                 text,
@@ -710,7 +716,7 @@ class PdfExportTableBuilder {
         );
     }
 
-    public build() {
+    public build(): Content {
         return {
             table: {
                 headerRows: 1,
