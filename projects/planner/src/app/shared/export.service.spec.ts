@@ -1,5 +1,16 @@
+const pdfMakeMock = vi.hoisted(() => ({
+    addVirtualFileSystem: vi.fn(),
+    createPdf: vi.fn(),
+}));
+
+vi.mock('pdfmake/build/pdfmake', () => ({
+    __esModule: true,
+    default: pdfMakeMock,
+}));
+
+
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import pkg from '../../../../../package.json';
 import { provideTestTranslate } from '../../testing/translate-testing.helpers';
 import { ExportService } from './export.service';
@@ -27,7 +38,42 @@ class MockClipboard implements Pick<ClipboardService, 'copy'> {
     }
 }
 
+// Extracts visible text from pdfmake text, table, and bullet-list nodes.
+function collectPdfText(node: unknown): string[] {
+    if (Array.isArray(node)) {
+        return node.flatMap(collectPdfText);
+    }
+
+    if (typeof node === 'string') {
+        return [node];
+    }
+
+    if (typeof node !== 'object' || node === null) {
+        return [];
+    }
+
+    const value = node as Record<string, unknown>;
+
+    if ('text' in value) {
+        return collectPdfText(value.text);
+    }
+
+    if ('table' in value) {
+        const table = value.table;
+        if (typeof table === 'object' && table !== null && 'body' in table) {
+            return collectPdfText(table.body);
+        }
+    }
+
+    if ('ul' in value) {
+        return collectPdfText(value.ul);
+    }
+
+    return [];
+}
+
 describe('ExportService', () => {
+    let pdfDownload: ReturnType<typeof vi.fn>;
     let sut: ExportService;
     let mockClipboard: MockClipboard;
     let viewSwitch: ViewSwitchService;
@@ -47,6 +93,11 @@ describe('ExportService', () => {
     }
 
     beforeEach(() => {
+        pdfMakeMock.addVirtualFileSystem.mockClear();
+        pdfMakeMock.createPdf.mockReset();
+        pdfDownload = vi.fn();
+        pdfMakeMock.createPdf.mockReturnValue({ download: pdfDownload });
+
         TestBed.configureTestingModule({
             providers: [
                 ExportService,
@@ -213,5 +264,145 @@ describe('ExportService', () => {
         });
     });
 
-    describe('PDF Export');
+    describe('PDF Export', () => {
+        function pdfTextLines(): string[] {
+            const definition = pdfMakeMock.createPdf.mock.calls.at(-1)?.[0];
+
+            return collectPdfText(definition?.content ?? [])
+                .flatMap(text => text.split('\n'))
+                .map(line => line.trim())
+                .filter(Boolean);
+        }
+
+        it('includes title', () => {
+            sut.exportPdf();
+
+            expect(pdfTextLines()).toEqual(
+                expect.arrayContaining(['2. CIRCUIT.OC 55 M, 45 MIN']),
+            );
+        });
+
+        it('includes dive options', () => {
+            sut.exportPdf();
+
+            expect(pdfTextLines()).toEqual(expect.arrayContaining([
+                'salinity.label salinity.brackish',
+                'altitude.label: 5 m.a.s.l',
+                'gradients.title gradients.high',
+                'surfaceInterval.label: 01:00 min',
+            ]));
+        });
+
+        it.todo('includes chart', () => {});
+
+        it('includes tanks', () => {
+            sut.exportPdf();
+
+            expect(pdfTextLines()).toEqual(expect.arrayContaining([
+                'EXPORT.TANKS',
+                'waypointsTable.gas',
+                'tanksComplex.size [l]',
+                'tanksComplex.pressure [bar]',
+                'diveInfo.consumedTab [bar]',
+                'export.rockBottom [bar]',
+                'Trimix 20/3',
+                'EAN24',
+                'Helitrox 21/1',
+                '29',
+                '30',
+                '200',
+            ]));
+        });
+
+        it('includes waypoint plan', () => {
+            sut.exportPdf();
+
+            expect(pdfTextLines()).toEqual(expect.arrayContaining([
+                'EXPORT.PLAN',
+                'waypointsTable.gas',
+                'waypointsTable.depth [m]',
+                'waypointsTable.duration [min]',
+                'waypointsTable.run [min]',
+                'Trimix 20/3',
+                'Helitrox 21/1',
+                'EAN24',
+                '55',
+                '45',
+                '05:00',
+                '30:00',
+                '3:12:35',
+            ]));
+        });
+
+        it('includes summary', () => {
+            sut.exportPdf();
+
+            expect(pdfTextLines()).toEqual(expect.arrayContaining([
+                'EXPORT.SUMMARY',
+                'diveInfo.totalDiveTime: 3:12:35 min',
+                'diveInfo.timeToSurface: 195 min',
+                'diveInfo.noDecoTime: 6 min',
+                'diveInfo.cnsToxicity: 27%',
+                'diveInfo.otuToxicity: 70',
+            ]));
+        });
+
+        it('includes issues', () => {
+            sut.exportPdf();
+
+            expect(pdfTextLines()).toEqual(expect.arrayContaining([
+                'EXPORT.ISSUES',
+                'diveIssues.notEnoughGasShort',
+                '2:43 min, 30 m: diveIssues.mndExceeded',
+                '3:12 min, 35 m: diveIssues.highDensity',
+                '5:00 min, 55 m: diveIssues.highN2Switch diveIssues.highN2SwitchOverLimit',
+                '5:00 min, 55 m: diveIssues.highDensity',
+                '35:00 min, 45 m: diveIssues.highDensity',
+                '6:16 min, 55 m: diveIssues.noDecoPrefix 6 diveIssues.noDecoSuffix',
+            ]));
+        });
+
+        it('includes footer', () => {
+            sut.exportPdf();
+
+            expect(pdfTextLines()).toEqual(expect.arrayContaining([
+                'about.disclaimerText',
+                `GasPlanner ${pkg.version}`,
+            ]));
+        });
+
+        it('shows consumed gas in liters when user prefers liters', () => {
+            viewSwitch.switchConsumption();
+            sut.exportPdf();
+
+            expect(pdfTextLines()).toEqual(expect.arrayContaining([
+                'EXPORT.TANKS',
+                'diveInfo.consumedTab [l]',
+                'export.rockBottom [l]',
+                '376',
+                '391',
+                '6,202',
+                '9,643',
+                '3,608',
+                '5,413',
+            ]));
+        });
+
+        it('omits issues when there are no issues', () => {
+            loadSimpleDive();
+
+            sut.exportPdf();
+
+            expect(pdfTextLines()).not.toContain('EXPORT.ISSUES');
+        });
+
+        it('downloads the created PDF', () => {
+            sut.exportPdf();
+
+            expect([
+                pdfMakeMock.createPdf.mock.calls.length,
+                pdfDownload.mock.calls.length,
+            ]).toEqual([1, 1]);
+        });
+    });
 });
