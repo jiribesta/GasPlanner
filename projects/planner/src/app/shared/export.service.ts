@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
+import { InterpolationParameters, TranslateService } from '@ngx-translate/core';
 import * as Plotly from 'plotly.js-dist';
 import _ from 'lodash';
 import pdfMake from 'pdfmake/build/pdfmake';
@@ -418,8 +418,86 @@ interface IssuesContext {
     noDeco: number;
 }
 
-/** Extension of ExportService that handles the logic of constructing the list of issues */
+interface EventIssueRule {
+    matches: (event: BoundEvent) => boolean;
+    getText: (event: BoundEvent) => string;
+    includeTimeStamp?: boolean;
+}
+
+/**
+ * Extension of ExportService that handles the logic of constructing the list of issues
+ * (Most logic copied from DiveIssuesComponent)
+*/
 class ExportIssuesBuilder {
+    private readonly eventIssueRules: readonly EventIssueRule[] = [
+        {
+            matches: event => event.isBrokenCeiling,
+            getText: () => this.translate('diveIssues.brokenCeiling')
+        },
+        {
+            matches: event => event.isLowPpO2,
+            getText: () => this.translate('diveIssues.lowPpo2')
+        },
+        {
+            matches: event => event.isHighPpO2,
+            getText: () => this.translate('diveIssues.highPpO2')
+        },
+        {
+            matches: event => event.isPpO2OutOfRange,
+            getText: event => this.translate('diveIssues.loopPpO2OutOfRange', {
+                ppO2: this.num(event.ppO2, '1.2-2'),
+                min: this.num(GasMixtures.minPpO2, '1.2-2'),
+                max: this.num(this.context.maxPpO2, '1.1-2'),
+                maxDeco: this.num(this.context.maxDecoPpO2, '1.1-2')
+            })
+        },
+        {
+            matches: event => event.isHighDescentSpeed,
+            getText: () => this.translate('diveIssues.highDescentSpeed')
+        },
+        {
+            matches: event => event.isHighAscentSpeed,
+            getText: () => this.translate('diveIssues.highAscentSpeed')
+        },
+        {
+            matches: event => event.isHighN2Switch,
+            getText: event =>
+                `${this.translate('diveIssues.highN2Switch')} ` +
+                this.translate('diveIssues.highN2SwitchOverLimit', {
+                    points: this.num(event.n2OverLimit, '1.0-1')
+                })
+        },
+        {
+            matches: event => event.isMndExceeded,
+            getText: () => this.translate('diveIssues.mndExceeded')
+        },
+        {
+            matches: event => event.isHighDensity,
+            getText: () => this.translate('diveIssues.highDensity')
+        },
+        {
+            matches: event => event.isMinDepth,
+            getText: () => this.translate('diveIssues.minDepth'),
+            includeTimeStamp: false
+        },
+        {
+            matches: event => event.isMaxDepth,
+            getText: () => this.translate('diveIssues.maxDepth'),
+            includeTimeStamp: false
+        },
+        {
+            matches: event => event.isMissingAirbreak,
+            getText: () => this.translate('diveIssues.missingAirbreak')
+        },
+        {
+            matches: event => event.isNoDeco,
+            getText: () =>
+                `${this.translate('diveIssues.noDecoPrefix')} ` +
+                `${this.num(this.context.noDeco)} ` +
+                this.translate('diveIssues.noDecoSuffix')
+        }
+    ];
+
     private issues: DiveIssue[] = [];
 
     constructor(
@@ -428,6 +506,13 @@ class ExportIssuesBuilder {
         private translateService: TranslateService,
         private languageService: LanguageService
     ) {}
+
+    /** Highest severity first */
+    private get orderedEvents(): BoundEvent[] {
+        return [...this.dive.events].sort(
+            (a, b) => b.severity - a.severity || a.timeStamp - b.timeStamp
+        );
+    }
 
     /** Builds list of dive issues ready for export formatting */
     public build(): string[] {
@@ -439,6 +524,18 @@ class ExportIssuesBuilder {
     }
 
     private fillIssues(): void {
+        this.addCalculationIssues();
+
+        if (this.dive.hasErrors) {
+            return;
+        }
+
+        this.addGasIssues();
+        this.addIssuesFromEvents();
+        this.addToxicityIssues();
+    }
+
+    private addCalculationIssues(): void {
         if (this.dive.calculated && this.dive.failed) {
             this.add(EventSeverity.error, this.translate('diveIssues.calculationError'));
         }
@@ -451,104 +548,57 @@ class ExportIssuesBuilder {
                 this.translate('diveIssues.notEnoughTimeSuffix')
             );
         }
+    }
 
-        if (!this.dive.hasErrors) {
-            if (this.dive.calculated && this.dive.notEnoughGas) {
-                const text = this.dive.showMaxBottomTime
-                    ? `${this.translate('diveIssues.notEnoughGasPrefix')} ` +
-                      `${this.num(this.dive.maxTime)} ` +
-                      this.translate('diveIssues.notEnoughGasSuffix')
-                    : this.translate('diveIssues.notEnoughGasShort');
+    private addGasIssues(): void {
+        if (!this.dive.calculated || !this.dive.notEnoughGas) {
+            return;
+        }
 
-                this.add(EventSeverity.error, text);
-            }
+        const text = this.dive.showMaxBottomTime
+            ? `${this.translate('diveIssues.notEnoughGasPrefix')} ` +
+                `${this.num(this.dive.maxTime)} ` +
+                this.translate('diveIssues.notEnoughGasSuffix')
+            : this.translate('diveIssues.notEnoughGasShort');
 
-            const events = [...this.dive.events].sort(
-                (a, b) => b.severity - a.severity || a.timeStamp - b.timeStamp
+        this.add(EventSeverity.error, text);
+    }
+
+    private addIssuesFromEvents(): void {
+        for (const event of this.orderedEvents) {
+            this.addEventIssues(event);
+        }
+    }
+
+    private addToxicityIssues(): void {
+        if (this.dive.diveInfoCalculated && this.dive.otuExceeded) {
+            this.add(
+                EventSeverity.warning,
+                `${this.translate('diveIssues.otuExceededPrefix')} ` +
+                `(${this.num(this.dive.otu)}/${this.num(OtuCalculator.dailyLimit)} OTU)! ` +
+                this.translate('diveIssues.otuExceededSuffix')
             );
+        }
 
-            for (const event of events) {
-                this.addEventIssues(event);
-            }
-
-            if (this.dive.diveInfoCalculated && this.dive.otuExceeded) {
-                this.add(
-                    EventSeverity.warning,
-                    `${this.translate('diveIssues.otuExceededPrefix')} ` +
-                    `(${this.num(this.dive.otu)}/${this.num(OtuCalculator.dailyLimit)} OTU)! ` +
-                    this.translate('diveIssues.otuExceededSuffix')
-                );
-            }
-
-            if (this.dive.diveInfoCalculated && this.dive.cnsExceeded) {
-                this.add(
-                    EventSeverity.warning,
-                    `${this.translate('diveIssues.cnsExceededPrefix')} ` +
-                    `(${this.num(this.dive.cnsWarningLevel)} %)! ` +
-                    this.translate('diveIssues.cnsExceededSuffix')
-                );
-            }
+        if (this.dive.diveInfoCalculated && this.dive.cnsExceeded) {
+            this.add(
+                EventSeverity.warning,
+                `${this.translate('diveIssues.cnsExceededPrefix')} ` +
+                `(${this.num(this.dive.cnsWarningLevel)} %)! ` +
+                this.translate('diveIssues.cnsExceededSuffix')
+            );
         }
     }
 
     private addEventIssues(event: BoundEvent): void {
-        if (event.isBrokenCeiling) {
-            this.addEvent(this.translate('diveIssues.brokenCeiling'), event);
-        }
-        if (event.isLowPpO2) {
-            this.addEvent(this.translate('diveIssues.lowPpo2'), event);
-        }
-        if (event.isHighPpO2) {
-            this.addEvent(this.translate('diveIssues.highPpO2'), event);
-        }
-        if (event.isPpO2OutOfRange) {
-            this.addEvent(
-                this.translate('diveIssues.loopPpO2OutOfRange', {
-                    ppO2: this.num(event.ppO2, '1.2-2'),
-                    min: this.num(GasMixtures.minPpO2, '1.2-2'),
-                    max: this.num(this.context.maxPpO2, '1.1-2'),
-                    maxDeco: this.num(this.context.maxDecoPpO2, '1.1-2')
-                }),
-                event
-            );
-        }
-        if (event.isHighDescentSpeed) {
-            this.addEvent(this.translate('diveIssues.highDescentSpeed'), event);
-        }
-        if (event.isHighAscentSpeed) {
-            this.addEvent(this.translate('diveIssues.highAscentSpeed'), event);
-        }
-        if (event.isHighN2Switch) {
-            this.addEvent(
-                this.translate('diveIssues.highN2Switch') + ' ' +
-                    this.translate('diveIssues.highN2SwitchOverLimit', {
-                        points: this.num(event.n2OverLimit, '1.0-1')
-                    }),
-                event
-            );
-        }
-        if (event.isMndExceeded) {
-            this.addEvent(this.translate('diveIssues.mndExceeded'), event);
-        }
-        if (event.isHighDensity) {
-            this.addEvent(this.translate('diveIssues.highDensity'), event);
-        }
-        if (event.isMinDepth) {
-            this.addEvent(this.translate('diveIssues.minDepth'), event, false);
-        }
-        if (event.isMaxDepth) {
-            this.addEvent(this.translate('diveIssues.maxDepth'), event, false);
-        }
-        if (event.isMissingAirbreak) {
-            this.addEvent(this.translate('diveIssues.missingAirbreak'), event);
-        }
-        if (event.isNoDeco) {
-            this.addEvent(
-                `${this.translate('diveIssues.noDecoPrefix')} ` +
-                    `${this.num(this.context.noDeco)} ` +
-                    this.translate('diveIssues.noDecoSuffix'),
-                event
-            );
+        for (const rule of this.eventIssueRules) {
+            if (rule.matches(event)) {
+                this.addEvent(
+                    rule.getText(event),
+                    event,
+                    rule.includeTimeStamp ?? true
+                );
+            }
         }
     }
 
@@ -570,7 +620,7 @@ class ExportIssuesBuilder {
         });
     }
 
-    private translate(key: string, params?: object): string {
+    private translate(key: string, params?: InterpolationParameters): string {
         return this.translateService.instant(key, params);
     }
 
@@ -579,25 +629,17 @@ class ExportIssuesBuilder {
     }
 
     private issueToText(issue: DiveIssue): string {
-        let metadata = '';
+        const parts: string[] = [];
 
         if (issue.timeStamp !== undefined) {
-            metadata += `${DateFormats.formatDuration(issue.timeStamp, issue.timeStamp, this.languageService.localeId)} min`;
+            parts.push(`${DateFormats.formatDuration(issue.timeStamp, issue.timeStamp, this.languageService.localeId)} min`);
         }
 
         if (issue.depth !== undefined) {
-            if (issue.timeStamp !== undefined) {
-                metadata += ', ';
-            }
-
-            metadata +=
-                `${this.languageService.formatNumber(issue.depth, '1.0-0')} ${issue.lengthUnit}`;
+            parts.push(`${this.languageService.formatNumber(issue.depth, '1.0-0')} ${issue.lengthUnit}`);
         }
 
-        if (issue.timeStamp !== undefined || issue.depth !== undefined) {
-            metadata += ': '
-        }
-
+        const metadata = parts.length > 0 ? `${parts.join(', ')}: ` : '';
         return metadata + issue.text;
     }
 }
