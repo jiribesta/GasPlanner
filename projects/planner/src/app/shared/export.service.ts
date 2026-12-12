@@ -55,6 +55,7 @@ export class ExportService {
         disclaimer: {
             fontSize: 8,
             color: '#555555',
+            alignment: 'center',
             margin: [0, 16, 0, 0]
         }
     } as StyleDictionary;
