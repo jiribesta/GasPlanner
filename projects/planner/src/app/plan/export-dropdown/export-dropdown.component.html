@@ -1,10 +1,7 @@
 <div class="dropdown" mdbDropdown>
   <button
     type="button"
-    // Style based on whether it is in the main menu or in the dive info card
-    [class]="variant() === 'card'
-      ? 'btn btn-sm btn-secondary ms-2 dropdown-toggle'
-      : 'dropdown-item dropdown-toggle'"
+    [class]="buttonClass()"
     mdbDropdownToggle
     aria-expanded="false"
     (click)="$event.stopPropagation()"

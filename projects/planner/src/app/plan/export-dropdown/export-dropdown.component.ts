@@ -12,7 +12,8 @@ import { ExportService } from '../../shared/export.service';
 export class ExportDropdownComponent {
     private export = inject(ExportService);
 
-    public variant = input<'card' | 'menu'>('menu');
+    /** Styles that will be applied to the dropdown trigger button. */
+    public buttonClass = input('dropdown-item dropdown-toggle');
 
     protected exportText(): void {
         this.export.exportText();
