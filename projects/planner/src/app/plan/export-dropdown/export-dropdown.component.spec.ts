@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ExportDropdownComponent } from './export-dropdown.component';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ExportDropdownComponent } from './export-dropdown.component';
 import { ExportService } from '../../shared/export.service';
 import { provideTestTranslate } from '../../../testing/translate-testing.helpers';
 
@@ -54,6 +54,5 @@ describe('ExportDropdown', () => {
         page.exportPdfButton.click();
 
         expect(exportMock.exportPdf).toHaveBeenCalled();
-
     });
 });

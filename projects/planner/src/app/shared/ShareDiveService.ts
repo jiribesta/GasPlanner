@@ -1,16 +1,14 @@
-import { Injectable } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { MdbModalService } from 'mdb-angular-ui-kit/modal';
 import { QrCodeModalComponent } from '../qr-code-modal/qr-code-modal.component';
 import { ClipboardService } from './clipboard.service';
 
-@Injectable()
+@Service()
 export class ShareDiveService {
-    constructor(
-        private clipboard: ClipboardService,
-        private modalService: MdbModalService,
-        private translate: TranslateService
-    ) {}
+    private clipboard = inject(ClipboardService);
+    private modalService = inject(MdbModalService);
+    private translate = inject(TranslateService);
 
     public async sharePlan(): Promise<void> {
         const copyMessage = this.translate.instant('dashboard.shareUrlCopied');
@@ -27,7 +25,7 @@ export class ShareDiveService {
         } catch (error) {
             const name = (error as DOMException)?.name;
 
-            // If the user intentionally cancelled sharing
+            // If the user intentionally cancels sharing
             if (name === 'AbortError') {
                 return;
             }

@@ -48,7 +48,7 @@ describe('ClipboardService', () => {
         sut.copy('Lorem ipsum', 'Lorem ipsum copied');
         mockClipboard.emitResponse(true);
 
-        expect(toast.isToastVisible).toBe(true);
+        expect(toast.isVisible).toBe(true);
     });
 
     it('shows toast with message on copy success', () => {

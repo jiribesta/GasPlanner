@@ -47,7 +47,7 @@ import { ExportDropdownComponent } from '../export-dropdown/export-dropdown.comp
         ExportDropdownComponent,
         LocaleNumberPipe,
         DurationPipe,
-        TranslatePipe,
+        TranslatePipe
     ]
 })
 export class DiveInfoComponent extends Streamed implements AfterViewInit {

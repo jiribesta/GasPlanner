@@ -5,12 +5,12 @@ const DEFAULT_FADEOUT = 5000;
 
 @Service()
 export class ToastService {
-    private _isToastVisible = signal(false);
+    private _isVisible = signal(false);
     private _textContent = signal('');
     private fadeoutTimer: ReturnType<typeof setTimeout> | undefined;
 
-    public get isToastVisible(): boolean {
-        return this._isToastVisible();
+    public get isVisible(): boolean {
+        return this._isVisible();
     }
 
     public get textContent(): string {
@@ -21,7 +21,7 @@ export class ToastService {
         clearTimeout(this.fadeoutTimer);
 
         this._textContent.set(text);
-        this._isToastVisible.set(true);
+        this._isVisible.set(true);
 
         this.fadeoutTimer = setTimeout(() => this.hide(), DEFAULT_FADEOUT);
     }
@@ -30,6 +30,6 @@ export class ToastService {
         clearTimeout(this.fadeoutTimer);
         this.fadeoutTimer = undefined;
 
-        this._isToastVisible.set(false);
+        this._isVisible.set(false);
     }
 }

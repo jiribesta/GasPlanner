@@ -20,7 +20,7 @@ describe('ToastService', () => {
     it('shows toast', () => {
         sut.show('Lorem ipsum');
 
-        expect(sut.isToastVisible).toBe(true);
+        expect(sut.isVisible).toBe(true);
     });
 
     it('shows specified toast contents', () => {
@@ -32,7 +32,7 @@ describe('ToastService', () => {
     it('hides toast', () => {
         sut.hide();
 
-        expect(sut.isToastVisible).toBe(false);
+        expect(sut.isVisible).toBe(false);
     });
 
     it('hides toast after 5 seconds', () => {
@@ -41,6 +41,6 @@ describe('ToastService', () => {
         sut.show('Lorem ipsum');
         vi.advanceTimersByTime(5000);
 
-        expect(sut.isToastVisible).toBe(false);
+        expect(sut.isVisible).toBe(false);
     });
 });

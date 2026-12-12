@@ -74,7 +74,7 @@ export class DashboardComponent extends Streamed implements OnInit {
     }
 
     public get toastVisible(): boolean {
-        return this.toast.isToastVisible;
+        return this.toast.isVisible;
     }
 
     public get toastMessage(): string {
