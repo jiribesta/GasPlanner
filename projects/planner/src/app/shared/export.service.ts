@@ -791,19 +791,20 @@ class PdfExportChartBuilder {
     ) {}
 
     public async build(): Promise<Content> {
-        this.createElement();
-        await this.plotChart();
+        try {
+            this.createElement();
+            await this.plotChart();
 
-        const chartUrl = await this.chartToImageUrl();
-
-        this.cleanupChartElement();
-
-        return {
-            image: chartUrl,
-            width: 500,
-            alignment: 'center',
-            margin: [0, 8, 0, 8]
-        };
+            const chartUrl = await this.chartToImageUrl();
+            return {
+                image: chartUrl,
+                width: 500,
+                alignment: 'center',
+                margin: [0, 8, 0, 8]
+            };
+        } finally {
+            this.cleanupChartElement();
+        }
     }
 
     private createElement(): void {

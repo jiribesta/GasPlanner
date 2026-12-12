@@ -444,5 +444,27 @@ describe('ExportService', () => {
                 pdfDownload.mock.calls.length,
             ]).toEqual([1, 1]);
         });
+
+        it('downloads the PDF with the dive title as the filename', async () => {
+            await sut.exportPdf();
+
+            expect(pdfDownload).toHaveBeenCalledWith('2. CIRCUIT.OC 55 M, 45 MIN.pdf');
+        });
+
+        it('cleans up the chart element after rendering', async () => {
+            await sut.exportPdf();
+
+            const chartElement = plotlyMock.toImage.mock.calls[0][0] as HTMLElement;
+            expect(plotlyMock.purge).toHaveBeenCalledWith(chartElement);
+            expect(document.body.contains(chartElement)).toBe(false);
+        });
+
+        it('cleans up the chart element if chart export fails', async () => {
+            plotlyMock.toImage.mockRejectedValueOnce(new Error('image export failed'));
+
+            const chartElement = plotlyMock.toImage.mock.calls[0][0] as HTMLElement;
+            expect(plotlyMock.purge).toHaveBeenCalledWith(chartElement);
+            expect(document.body.contains(chartElement)).toBe(false);
+        });
     });
 });
