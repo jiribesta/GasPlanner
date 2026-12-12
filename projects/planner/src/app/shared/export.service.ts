@@ -137,8 +137,6 @@ export class ExportService {
         )];
     }
 
-    // Shared data getters
-
     private get title(): string {
         return this.dive.title;
     }
@@ -265,8 +263,6 @@ export class ExportService {
     private get footerText(): string {
         return `${this.footer.join('\n')}\n`;
     }
-
-    // PDF formatting
 
     private get titlePdf(): Content {
         return {
