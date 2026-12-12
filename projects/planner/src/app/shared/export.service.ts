@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import * as Plotly from 'plotly.js-dist';
 import _ from 'lodash';
@@ -26,10 +26,18 @@ import { ClipboardService } from './clipboard.service';
 import { ChartPlotter, ChartPlotterFactory } from './chartPlotter';
 import { ResamplingService } from './ResamplingService';
 
-@Injectable({
-    providedIn: 'root',
-})
+@Service()
 export class ExportService {
+    private clipboard = inject(ClipboardService);
+    private schedules = inject(DiveSchedules);
+    private gradients = inject(StandardGradientsService);
+    private resampling = inject(ResamplingService);
+    private translate = inject(TranslateService);
+    private language = inject(LanguageService);
+    private viewSwitch = inject(ViewSwitchService);
+    private units = inject(UnitConversion);
+    private stops = inject(StopsFilter);
+
     private readonly pdfStyles = {
         title: {
             fontSize: 18,
@@ -59,18 +67,6 @@ export class ExportService {
             margin: [0, 16, 0, 0]
         }
     } as StyleDictionary;
-
-    constructor(
-        private clipboard: ClipboardService,
-        private schedules: DiveSchedules,
-        private gradients: StandardGradientsService,
-        private resampling: ResamplingService,
-        private translate: TranslateService,
-        private language: LanguageService,
-        private viewSwitch: ViewSwitchService,
-        private units: UnitConversion,
-        private stops: StopsFilter
-    ) {}
 
     private get dive(): DiveSchedule {
         return this.schedules.selected;
@@ -353,7 +349,7 @@ export class ExportService {
             content: [
                 this.titlePdf,
                 this.optionsPdf,
-                await this.chart(),
+                await this.chartImage(),
                 ...this.tanksPdf,
                 ...this.planPdf,
                 ...this.summaryPdf,
@@ -396,49 +392,13 @@ export class ExportService {
         ];
     }
 
-    private async chart(): Promise<Content> {
-        const element = document.createElement('div');
-        element.id = 'pdf-export-plan-chart';
-        Object.assign(element.style, {
-            position: 'fixed',
-            left: '-10000px',
-            top: '0',
-            width: '1400px',
-            height: '700px'
-        });
-        document.body.appendChild(element);
-
-        const chartPlotterFactory = new ChartPlotterFactory(
+    private async chartImage(): Promise<Content> {
+        return new PdfExportChartBuilder(
             this.resampling,
             this.units,
-            key => this.translate.instant(key)
-        );
-        const profileTraces = chartPlotterFactory.create(
-            () => this.dive.diveResult
-        );
-        const plotter = new ChartPlotter(
-            element.id,
-            () => profileTraces.chartEnd,
-            chartPlotterFactory,
-            profileTraces
-        );
-        await plotter.plotAllCharts();
-
-        const chartUrl = await Plotly.toImage(element, {
-            format: 'png',
-            width: 912,
-            height: 480
-        });
-
-        Plotly.purge(element);
-        element.remove();
-
-        return {
-            image: chartUrl,
-            width: 500,
-            alignment: 'center',
-            margin: [0, 8, 0, 8]
-        };
+            this.translate,
+            this.dive
+        ).build();
     }
 }
 
@@ -651,7 +611,8 @@ const ROW_MARGIN = 2;
 
 /** Extension of ExportService that handles the logic of constructing a formatted table */
 class TextExportTableBuilder {
-    private edges: number[][] = [];
+    // Left and right edges for each column
+    private edges: [number, number][] = [];
 
     /** Make sure titles, alignments and all arrays inside rows have the same length */
     constructor(
@@ -701,6 +662,7 @@ class TextExportTableBuilder {
             leftEdge = lastRightEdge + ROW_MARGIN;
             rightEdge = leftEdge;
 
+            // Set rightEdge to leftEdge + longestItem.length
             for (const item of column) {
                 rightEdge = Math.max(rightEdge, leftEdge + item.length);
             }
@@ -772,5 +734,80 @@ class PdfExportTableBuilder {
             },
             layout: 'lightHorizontalLines'
         };
+    }
+}
+
+/** Extension of ExportService that builds the dive chart and returns it as pdfmake Content */
+class PdfExportChartBuilder {
+    private element: HTMLDivElement = document.createElement('div');
+
+    constructor(
+        private resampling: ResamplingService,
+        private units: UnitConversion,
+        private translate: TranslateService,
+        private dive: DiveSchedule
+    ) {}
+
+    public async build(): Promise<Content> {
+        this.createElement();
+        await this.plotChart();
+
+        const chartUrl = await this.chartToImageUrl();
+
+        this.cleanupChartElement();
+
+        return {
+            image: chartUrl,
+            width: 500,
+            alignment: 'center',
+            margin: [0, 8, 0, 8]
+        };
+    }
+
+    private createElement(): void {
+        const element = document.createElement('div');
+        element.id = `export-chart-${Date.now()}`;
+        Object.assign(element.style, {
+            position: 'fixed',
+            left: '-10000px',
+            top: '0',
+            width: '1400px',
+            height: '700px'
+        });
+        document.body.appendChild(element);
+
+        this.element = element;
+    }
+
+    private async plotChart(): Promise<void> {
+        const chartPlotterFactory = new ChartPlotterFactory(
+            this.resampling,
+            this.units,
+            key => this.translate.instant(key)
+        );
+        const profileTraces = chartPlotterFactory.create(
+            () => this.dive.diveResult
+        );
+        const plotter = new ChartPlotter(
+            this.element.id,
+            () => profileTraces.chartEnd,
+            chartPlotterFactory,
+            profileTraces
+        );
+
+        await plotter.plotAllCharts();
+    }
+
+    private async chartToImageUrl(): Promise<string> {
+        return Plotly.toImage(this.element, {
+            format: 'png',
+            width: 912,
+            height: 480
+        });
+    }
+
+    private cleanupChartElement(): void {
+        Plotly.purge(this.element);
+        this.element.remove();
     }
 }
